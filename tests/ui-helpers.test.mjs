@@ -10,6 +10,7 @@ import {
   isOverdue,
   longDate,
   shortDate,
+  shortDayTime,
   startTime,
   timeRange,
   waiting,
@@ -47,6 +48,9 @@ test("startTime and duration describe an event in plain words", () => {
   assert.equal(startTime("2026-12-14T10:00:00+05:30"), "10:00 AM");
   assert.equal(startTime("2026-12-14T17:05:00+05:30"), "5:05 PM");
   assert.equal(startTime("2026-12-14"), "All day");
+  assert.equal(shortDayTime("2026-12-14T10:00:00+05:30"), "Mon 14 Dec · 10:00 AM");
+  assert.equal(shortDayTime(""), "");
+  assert.equal(shortDayTime("not a date"), "");
   assert.equal(startTime(""), "");
 
   const at = (t) => `2026-12-14T${t}:00+05:30`;

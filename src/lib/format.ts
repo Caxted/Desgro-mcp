@@ -75,6 +75,14 @@ export function timeRange(start: string, end?: string): string {
   return a.dp === b.dp ? `${a.h}:${a.m} – ${b.h}:${b.m} ${a.dp}` : `${a.h}:${a.m} ${a.dp} – ${b.h}:${b.m} ${b.dp}`;
 }
 
+/** "Mon 14 Dec · 10:00 AM" in India time. Empty string for a missing or bad date. */
+export function shortDayTime(iso: string): string {
+  const d = iso ? new Date(iso) : null;
+  if (!d || isNaN(d.getTime())) return "";
+  const day = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Kolkata" }).format(d);
+  return `${day.replace(",", "")} · ${startTime(iso)}`;
+}
+
 /** "10:00 AM", or "All day". Empty string if there is no start. */
 export function startTime(start: string): string {
   if (!start) return "";

@@ -15,6 +15,7 @@ function pick(name, fake) {
 export const gmailClient = () => pick("__fakeGmail", globalThis.__fakeGmail);
 export const calendarClient = () => pick("__fakeCalendar", globalThis.__fakeCalendar);
 export const sheetsClient = () => pick("__fakeSheets", globalThis.__fakeSheets);
+export const meetClient = () => pick("__fakeMeet", globalThis.__fakeMeet);
 
 /** Every permission granted, unless a test installs its own status on globalThis.__connectionStatus. */
 export const ALL_GRANTED = { state: "connected", groups: groupStatus(SCOPE_GROUPS.flatMap((g) => g.scopes)) };

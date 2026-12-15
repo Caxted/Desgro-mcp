@@ -1,7 +1,7 @@
 /**
  * Every Google permission this app can ask for, grouped by the feature it powers.
  *
- * Adding a feature later (Meet transcripts, ...) means adding or extending a group
+ * Adding a feature later means adding or extending a group
  * here. The setup page then shows it as "not connected" until the owner re-runs
  * "Connect Google" once, and nothing else needs to change.
  *
@@ -12,7 +12,7 @@
 
 const G = "https://www.googleapis.com/auth";
 
-export type ScopeGroupId = "sheets" | "calendar" | "gmail" | "gmail_drafts";
+export type ScopeGroupId = "sheets" | "calendar" | "gmail" | "gmail_drafts" | "meet";
 
 export type ScopeGroup = {
   id: ScopeGroupId;
@@ -60,6 +60,17 @@ export const SCOPE_GROUPS: ScopeGroup[] = [
     alsoAccepted: [`${G}/gmail.modify`, "https://mail.google.com/"],
     optional: true,
     extra: "drafts",
+  },
+  {
+    // Reading what happened in past meetings (who was there, the transcript). It cannot join, record or change a meeting.
+    // Optional because transcripts only exist on paid Google Workspace plans, so many accounts have no use for it.
+    id: "meet",
+    label: "Meeting notes (Google Meet)",
+    usedFor: "Let the assistant read your recent meetings and their transcripts. It can't join, record or change a meeting",
+    scopes: [`${G}/meetings.space.readonly`],
+    alsoAccepted: [],
+    optional: true,
+    extra: "meet",
   },
 ];
 

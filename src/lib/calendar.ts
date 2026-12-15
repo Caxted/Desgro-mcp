@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { calendarClient } from "@/lib/google";
 import { TIMEZONE, todayIST } from "@/lib/dates";
 
@@ -34,20 +35,50 @@ export async function getUpcomingEvents(days: number) {
   return (res.data.items ?? []).map(simplifyEvent);
 }
 
+/** Events that already happened in the last N days (newest last). Used to put a name to past Meet calls. */
+export async function getPastEvents(days: number) {
+  const now = new Date();
+  const since = new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
+  const cal = calendarClient();
+  const res = await cal.events.list({
+    calendarId: calendarId(),
+    timeMin: since.toISOString(),
+    timeMax: now.toISOString(),
+    singleEvents: true,
+    orderBy: "startTime",
+    maxResults: 250,
+  });
+  return (res.data.items ?? []).map(simplifyEvent);
+}
+
 export async function createCalendarEvent(input: {
   title: string;
   start_iso: string;
   end_iso: string;
   description?: string;
+  /** Also create a Google Meet video call for the event and put its link on it. */
+  add_meet_link?: boolean;
 }) {
   const cal = calendarClient();
   const res = await cal.events.insert({
     calendarId: calendarId(),
+    // Google only creates the video call when it is told which version of conference data we speak.
+    ...(input.add_meet_link ? { conferenceDataVersion: 1 } : {}),
     requestBody: {
       summary: input.title,
       description: input.description,
       start: { dateTime: input.start_iso, timeZone: TIMEZONE },
       end: { dateTime: input.end_iso, timeZone: TIMEZONE },
+      ...(input.add_meet_link
+        ? {
+            conferenceData: {
+              createRequest: {
+                requestId: randomUUID(),
+                conferenceSolutionKey: { type: "hangoutsMeet" },
+              },
+            },
+          }
+        : {}),
     },
   });
   return simplifyEvent(res.data);

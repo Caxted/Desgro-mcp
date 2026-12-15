@@ -7,7 +7,7 @@
 import { GoogleConnectionError } from "@/lib/google-errors";
 import type { ConnectionStatus } from "@/lib/google";
 
-export type ProblemArea = "calendar" | "inbox" | "tracker" | "drafts";
+export type ProblemArea = "calendar" | "inbox" | "tracker" | "drafts" | "meet";
 
 export type Problem = {
   kind: "not_connected" | "expired" | "permission" | "api_disabled" | "tracker" | "other";
@@ -23,12 +23,17 @@ const API_NAME: Record<ProblemArea, string> = {
   inbox: "Gmail",
   tracker: "Google Sheets",
   drafts: "Gmail",
+  meet: "Google Meet",
 };
 
 // Only Google's own console hosts may become links, so text inside an error can never turn into one.
 const CONSOLE_URL = /https:\/\/console\.(?:developers|cloud)\.google\.com\/[^\s"')<>]+/;
 
 export const DRAFTS_CONNECT_HREF = "/api/auth/google?mode=connect&extras=drafts";
+export const MEET_CONNECT_HREF = "/api/auth/google?mode=connect&extras=meet";
+
+/** The "Allow" link for an optional permission group (its `extra` name, e.g. "drafts" or "meet"). */
+export const connectExtraHref = (extra: string) => `/api/auth/google?mode=connect&extras=${encodeURIComponent(extra)}`;
 
 export const TRACKER_PROBLEM: Problem = {
   kind: "tracker",
@@ -92,7 +97,9 @@ export function problemFrom(error: unknown, area: ProblemArea): Problem {
           action:
             area === "drafts"
               ? { label: "Allow email drafts", href: DRAFTS_CONNECT_HREF }
-              : { label: "Open setup", href: "/setup" },
+              : area === "meet"
+                ? { label: "Allow meeting notes", href: MEET_CONNECT_HREF }
+                : { label: "Open setup", href: "/setup" },
         };
       case "api_disabled": {
         const url = message.match(CONSOLE_URL)?.[0];

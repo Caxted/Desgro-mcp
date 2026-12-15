@@ -118,6 +118,18 @@ export function demoInbox() {
   };
 }
 
+export function demoMeetings() {
+  const day = (offset: number, time: string, minutes: number) => {
+    const d = new Date(`${ymd(offset)}T${time}:00+05:30`);
+    return { start: d.toISOString(), end: new Date(d.getTime() + minutes * 60000).toISOString(), minutes };
+  };
+  return [
+    { id: "demo-m1", title: "Weekly sync with Brightside", meeting_code: "demo-sync", meet_link: "https://meet.google.com/demo-sync", ongoing: false, has_transcript: true, ...day(-1, "16:00", 38) },
+    { id: "demo-m2", title: "Kickoff: Kozhikode Eats reels", meeting_code: "demo-kick", meet_link: "https://meet.google.com/demo-kick", ongoing: false, has_transcript: true, ...day(-3, "11:30", 52) },
+    { id: "demo-m3", title: "Google Meet call", meeting_code: "demo-quick", meet_link: "https://meet.google.com/demo-quick", ongoing: false, has_transcript: false, ...day(-5, "15:10", 12) },
+  ];
+}
+
 export function demoTasks() {
   return [
     row({ id: "dt1", title: "Send revised quote to Brightside", priority: "high", due_date: ymd(0), status: "todo", client_name: "Brightside" }),

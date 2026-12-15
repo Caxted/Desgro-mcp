@@ -7,8 +7,9 @@ import { cache } from "react";
 import { getEventsForToday } from "@/lib/calendar";
 import { listFollowupsDue, listTasks } from "@/lib/domain";
 import { emailsNeedingReply, getInboxCounts } from "@/lib/gmail";
+import { listRecentMeetings } from "@/lib/meet";
 import { getConnectionStatus, type ConnectionStatus } from "@/lib/google";
-import { DEMO_STATUS, demoEvents, demoFollowups, demoInbox, demoTasks } from "@/lib/demo-data";
+import { DEMO_STATUS, demoEvents, demoFollowups, demoInbox, demoMeetings, demoTasks } from "@/lib/demo-data";
 
 export type Loaded<T> = { ok: true; data: T } | { ok: false; error: unknown };
 
@@ -40,6 +41,11 @@ export const loadInbox = cache((demo: boolean) =>
 
 export const loadFollowups = cache((demo: boolean) =>
   settle(async () => (demo ? demoFollowups() : await listFollowupsDue(1)))
+);
+
+/** Past Google Meet calls (last 7 days). Only asked for once the optional Meeting notes permission is granted. */
+export const loadMeetings = cache((demo: boolean) =>
+  settle(async () => (demo ? demoMeetings() : await listRecentMeetings({ days: 7, max: 5 })))
 );
 
 export const loadTasks = cache((demo: boolean) =>

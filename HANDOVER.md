@@ -22,7 +22,7 @@ The app is built for **one business** (one owner's Google connection). That is t
 
 ## B. Google Cloud (in the client's project)
 
-1. **APIs & Services → Library**: enable **Google Sheets API**, **Google Calendar API**, **Gmail API**.
+1. **APIs & Services → Library**: enable **Google Sheets API**, **Google Calendar API**, **Gmail API**, and (for meeting notes) **Google Meet REST API**.
 2. **OAuth consent screen**:
    - Client uses **Google Workspace** (work email on their own domain)? Choose **Internal**. Done, no warning screens, no weekly reconnect.
    - Client uses a plain **@gmail.com**? Choose **External**, fill in app name + their email, then press **Publish app** so the status says **In production**.
@@ -32,7 +32,7 @@ The app is built for **one business** (one owner's Google connection). That is t
    Authorized redirect URI: `https://THEIR-DOMAIN/api/auth/google/callback` (exactly; add `http://localhost:3000/api/auth/google/callback` only if you will still test locally).
 4. Copy the **Client ID** and **Client secret**. Put them in Vercel (section D), nowhere else.
 
-- [ ] Three APIs enabled · [ ] Consent screen set (Internal, or External + In production) · [ ] OAuth client created · [ ] Redirect URI matches the live domain
+- [ ] Four APIs enabled · [ ] Consent screen set (Internal, or External + In production) · [ ] OAuth client created · [ ] Redirect URI matches the live domain
 
 ---
 
@@ -112,6 +112,8 @@ Then **redeploy** so the settings take effect.
 - [ ] **"Add a task: handover test, due Friday."** A **Confirm** card appears with the task shown in plain words. Press **Not now**; nothing is added. Ask again, press **Confirm**; the task appears in the Tasks tab of the sheet. Press Confirm on the same card again: refused.
 - [ ] **"Move my <a test event> to 3pm."** The assistant shows a link to the review page. Open it, check the before/after, press **Approve**; the event moves in Google Calendar. Reopen the link: it says "This change was already handled".
 - [ ] **Open an old link after waiting 30+ minutes** (or just trust the test): it says "This link isn't valid any more".
+- [ ] **"Set up a video call with <someone> tomorrow at 3pm."** The card shows "Google Meet link: Yes". Press **Confirm**; the event appears in Google Calendar with a Meet link that opens a real call.
+- [ ] **Meeting notes** (only if the client has Google Workspace with transcription): in Setup press **Allow** next to "Meeting notes (Google Meet)", hold a short test call with transcription turned on, then ask "What were the action items in my last meeting?" It should quote the call, offer tasks one at a time, and add nothing until each Confirm. On a free Gmail account, the Recent meetings card lists calls but says "No transcript"; that is expected.
 - [ ] **Look at the answer quality** on three questions the client really asks (e.g. "Who do I owe a reply?"). If the wording is off, tell me; the instructions are in `src/lib/chat/prompt.ts`.
 - [ ] Delete the test task and put the test event back.
 

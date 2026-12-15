@@ -40,6 +40,8 @@ const STATUS: Record<string, string> = {
   list_followups_due: "Checking your follow-ups…",
   get_spreadsheet: "Opening the sheet…",
   read_sheet_range: "Reading the sheet…",
+  list_recent_meetings: "Looking at your recent meetings…",
+  get_meeting_transcript: "Reading the meeting transcript…",
 };
 const statusFor = (tool: string) => STATUS[tool] ?? (tool.startsWith("propose_") ? "Getting that ready…" : "Working on it…");
 

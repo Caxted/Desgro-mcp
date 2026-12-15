@@ -139,7 +139,7 @@ English and the assistant looks things up in the same tracker, calendar and inbo
 
 - It runs on **the owner's own Anthropic key** (`ANTHROPIC_API_KEY`), so the bill goes to whoever owns the key.
   Default model `claude-opus-5-5`; set `CHAT_MODEL=claude-sonnet-5-5` for about half the price.
-- It uses **the same 26 tools as the MCP server**, run in-process, so the chat and Claude Code can never drift apart.
+- It uses **the same 28 tools as the MCP server**, run in-process, so the chat and Claude Code can never drift apart.
 - **Looking things up happens straight away.** Anything that changes something shows a plain card first
   (a title plus plain lines such as "Task", "Client", "Due"), built from the real change and not from the model's wording.
   Nothing happens until the owner presses **Confirm** (or **Not now** to drop it). A card works once and expires after 30 minutes.
@@ -172,19 +172,19 @@ Claude Code is the more direct path for now.
 
 ## What's here / what's not
 
-Built: the MCP server and its 26 tools (see below), Sheets + Calendar wiring,
+Built: the MCP server and its 28 tools (see below), Sheets + Calendar wiring,
 **Sign in with Google** with an allow-list, **read-only Gmail** (inbox, search,
 read one email, "waiting for your reply"), a dashboard that shows it all,
 **edit tools that always wait for your OK** (calendar events, any sheet, email drafts),
 and **reminders** ("what needs you right now", with optional pop-ups before meetings).
 
 Also built: **storage** (Connect Google saves itself, approval links work once on Vercel) and the
-**Assistant page**, an in-app chat on the owner's own Anthropic key (section 4).
+**Assistant page**, an in-app chat on the owner's own Anthropic key (section 4), and
+**Google Meet** (see "Google Meet" below).
 
 Not built yet (planned, one phase at a time):
 - **Reminders that reach you with no browser tab open** — email, WhatsApp, Telegram or phone push.
   Each needs an account or token that only you can create, so it's your call (see "Reminders").
-- **Google Meet** — notes/transcripts and action items.
 - **Per-person Google connections** — not planned: the app is made for one business (one owner's connection).
 
 Gmail is read-only by default: the core connection holds only the `gmail.readonly`
@@ -198,6 +198,27 @@ code that sends mail (a test fails the build if any ever appears).
 data, and `/approve?demo=1` shows a sample review screen (add `&kind=delete`,
 `&kind=sheet` or `&kind=email` for the others). Both are for the signed-in owner only,
 and the demo's buttons change nothing.
+
+## Google Meet
+
+Two things, and only one of them needs a special account:
+
+- **A Meet video link on any event you create.** Ask for "a video meeting" (Assistant or Claude Code) and the event is
+  made with a Google Meet call and its link. Works on every Google account, with no extra permission.
+- **Past meetings and their transcripts.** The dashboard shows a "Recent meetings" card, and the Assistant (or Claude
+  Code) can read a transcript, summarise it and offer the action items as tasks, each one waiting for your Confirm.
+  This is an **optional permission**: Setup → "Meeting notes (Google Meet)" → Allow. It is read-only: it cannot join,
+  record, end or change a meeting.
+
+Honest limits:
+- Google only writes a transcript when someone turned on transcription **during the call**, and that is normally a **paid
+  Google Workspace** feature. On a free Gmail account the list of meetings works but every one says "No transcript".
+- Google keeps a meeting's records for a limited time, so very old calls disappear.
+- The **Google Meet REST API** must be switched on in the Google Cloud project (APIs & Services → Library). If it
+  isn't, the card says so and links straight to the switch.
+- What people said is untrusted text, exactly like email. It is labelled that way for the model, and anything it leads to
+  (a new task, an edit) still waits for your Confirm or Approve.
+- The Meet code was tested against a faithful fake of Google's API, not a live Workspace account (see HANDOVER.md).
 
 ## Reminders: what needs you right now
 
@@ -255,7 +276,9 @@ What makes this safe:
 | `complete_followup` | Mark done |
 | `get_today_schedule` | Today's Calendar events |
 | `get_upcoming_events` | Next N days of Calendar events |
-| `create_calendar_event` | New Calendar event |
+| `create_calendar_event` | New Calendar event. Set `add_meet_link` for a Google Meet video call; its link comes back as `meet_link` |
+| `list_recent_meetings` | Past Google Meet calls from the last N days: title (from the calendar when it can be matched), when, how long, whether a transcript exists. Needs the optional "Meeting notes" permission *(read-only)* |
+| `get_meeting_transcript` | What was said in one past call, as `[minutes:seconds] Name: words` lines, read in parts for long meetings. Says so plainly if there is no transcript *(read-only)* |
 | `get_reminders` | What needs attention right now, most urgent first: meetings about to start, overdue / due-today tasks and follow-ups, emails waiting 2+ days. Items have stable ids *(read-only)* |
 | `get_calendar_event` | One event in full: description, location, guests, whether it repeats *(read-only)* |
 | `propose_calendar_update` | Propose a new title, time, description or location for an event. Returns an approval link; **changes nothing** |
@@ -350,7 +373,7 @@ tests/                        # `npm test` — no network or Google account need
 ## Testing
 
 ```bash
-npm test        # 217 tests: sessions, allow-list, storage + sealed token, Gmail, edits + approval flow, reminders, MCP tools, the Assistant (scripted fake model), UI helpers
+npm test        # 236 tests: sessions, allow-list, storage + sealed token, Gmail, edits + approval flow, reminders, MCP tools, the Assistant (scripted fake model), UI helpers
 npm run lint
 npx tsc --noEmit
 ```

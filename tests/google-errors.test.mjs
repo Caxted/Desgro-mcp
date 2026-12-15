@@ -103,12 +103,13 @@ test("groupStatus reports what the current token has, including broader Gmail sc
   const G = "https://www.googleapis.com/auth";
   const old = [`${G}/spreadsheets`, `${G}/calendar`];
   const byId = (list) => Object.fromEntries(groupStatus(list).map((g) => [g.id, g.granted]));
-  assert.deepEqual(byId(old), { sheets: true, calendar: true, gmail: false, gmail_drafts: false });
-  assert.deepEqual(byId([...old, `${G}/gmail.readonly`]), { sheets: true, calendar: true, gmail: true, gmail_drafts: false });
-  assert.deepEqual(byId([...old, `${G}/gmail.modify`]), { sheets: true, calendar: true, gmail: true, gmail_drafts: true });
-  assert.deepEqual(byId([...old, `${G}/gmail.readonly`, `${G}/gmail.compose`]), { sheets: true, calendar: true, gmail: true, gmail_drafts: true });
-  assert.deepEqual(byId([`${G}/gmail.compose`]), { sheets: false, calendar: false, gmail: false, gmail_drafts: true });
-  assert.deepEqual(byId([]), { sheets: false, calendar: false, gmail: false, gmail_drafts: false });
+  assert.deepEqual(byId(old), { sheets: true, calendar: true, gmail: false, gmail_drafts: false, meet: false });
+  assert.deepEqual(byId([...old, `${G}/gmail.readonly`]), { sheets: true, calendar: true, gmail: true, gmail_drafts: false, meet: false });
+  assert.deepEqual(byId([...old, `${G}/gmail.modify`]), { sheets: true, calendar: true, gmail: true, gmail_drafts: true, meet: false });
+  assert.deepEqual(byId([...old, `${G}/gmail.readonly`, `${G}/gmail.compose`]), { sheets: true, calendar: true, gmail: true, gmail_drafts: true, meet: false });
+  assert.deepEqual(byId([`${G}/gmail.compose`]), { sheets: false, calendar: false, gmail: false, gmail_drafts: true, meet: false });
+  assert.deepEqual(byId([`${G}/meetings.space.readonly`]), { sheets: false, calendar: false, gmail: false, gmail_drafts: false, meet: true });
+  assert.deepEqual(byId([]), { sheets: false, calendar: false, gmail: false, gmail_drafts: false, meet: false });
 });
 
 test("missingCore ignores optional groups, so not allowing drafts is never reported as a problem", () => {

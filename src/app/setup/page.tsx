@@ -7,7 +7,7 @@ import { appUrl, requireSession } from "@/lib/auth";
 import { chatConfigured } from "@/lib/chat/config";
 import { loadStatus, trackerConfigured } from "@/lib/dashboard-data";
 import { storeSummary } from "@/lib/store";
-import { DRAFTS_CONNECT_HREF, problemFromStatus } from "@/lib/problems";
+import { connectExtraHref, problemFromStatus } from "@/lib/problems";
 import { missingCore } from "@/lib/scopes";
 import BootstrapButton from "./bootstrap-button";
 
@@ -108,9 +108,9 @@ export default async function SetupPage({
                   </p>
                   <p className="muted small">{g.usedFor}</p>
                 </div>
-                {g.optional && !g.granted && (
+                {g.optional && !g.granted && g.extra && (
                   <div className="row-aside" style={{ marginLeft: "auto" }}>
-                    <LinkButton href={DRAFTS_CONNECT_HREF} variant="secondary" small>
+                    <LinkButton href={connectExtraHref(g.extra)} variant="secondary" small>
                       Allow
                     </LinkButton>
                   </div>
@@ -137,6 +137,11 @@ export default async function SetupPage({
           <p>
             Email drafts are optional. Google has no &ldquo;drafts only&rdquo; permission, so allowing them technically
             also lets an app send email. This app never sends anything, which is why it&apos;s off unless you choose it.
+          </p>
+          <p>
+            Meeting notes are optional too. They let the assistant read your past Google Meet calls. Google only writes a
+            transcript when someone turned on transcription during the call, which usually needs a paid Google Workspace plan.
+            Without one you can still add a Meet link to any event you create.
           </p>
         </details>
       </Step>

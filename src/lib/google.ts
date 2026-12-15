@@ -106,6 +106,10 @@ export function gmailClient() {
   return google.gmail({ version: "v1", auth: getAuthedClient() });
 }
 
+export function meetClient() {
+  return google.meet({ version: "v2", auth: getAuthedClient() });
+}
+
 // ---------- connection status ----------
 
 export type ConnectionStatus =

@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { Shell } from "@/components/shell";
-import { Card, DashboardSkeleton, Empty, LinkButton, Pill, ProblemCallout, SectionProblem, type Tone } from "@/components/ui";
+import { Card, DashboardSkeleton, Empty, LinkButton, Pill, ProblemCallout, SectionProblem, SkeletonCard, type Tone } from "@/components/ui";
 import { AlertsToggle } from "@/components/meeting-alerts";
 import { Icon } from "@/components/icons";
 import { requireSession } from "@/lib/auth";
+import { chatConfigured } from "@/lib/chat/config";
 import { todayIST } from "@/lib/dates";
 import { demoNow } from "@/lib/demo-data";
 import type { RowWithClient } from "@/lib/domain";
@@ -12,6 +13,7 @@ import {
   loadEvents,
   loadFollowups,
   loadInbox,
+  loadMeetings,
   loadStatus,
   loadTasks,
   trackerConfigured,
@@ -26,10 +28,11 @@ import {
   isOverdue,
   longDate,
   shortDate,
+  shortDayTime,
   startTime,
   waiting,
 } from "@/lib/format";
-import { problemFrom, problemFromStatus, TRACKER_PROBLEM } from "@/lib/problems";
+import { MEET_CONNECT_HREF, problemFrom, problemFromStatus, TRACKER_PROBLEM } from "@/lib/problems";
 import { buildReminders, type Reminder } from "@/lib/reminders";
 
 export const dynamic = "force-dynamic";
@@ -104,6 +107,10 @@ async function DashboardBody({ demo }: { demo: boolean }) {
       <RemindersCard demo={demo} />
       <ScheduleCard demo={demo} />
       <InboxCard demo={demo} />
+      {/* Meet is slower than the rest (a few calls per meeting), so it loads on its own and never holds the page up. */}
+      <Suspense fallback={<SkeletonCard rows={2} />}>
+        <MeetingsCard demo={demo} granted={status.groups.find((g) => g.id === "meet")?.granted ?? false} />
+      </Suspense>
       <TrackerCards demo={demo} />
       <AskCard />
     </>
@@ -305,6 +312,84 @@ async function InboxCard({ demo }: { demo: boolean }) {
                   <Pill tone={m.waiting_days >= 3 ? "warn" : undefined}>
                     {m.waiting_days <= 0 ? "Today" : `Waiting ${waiting(m.waiting_days)}`}
                   </Pill>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+// ---------- past Google Meet calls ----------
+
+async function MeetingsCard({ demo, granted }: { demo: boolean; granted: boolean }) {
+  // The permission is optional, so until it is allowed this card is an invitation, not an error.
+  if (!demo && !granted) {
+    return (
+      <Card title="Recent meetings" icon="video">
+        <Empty>
+          Allow meeting notes to see your recent Google Meet calls here, and to ask the assistant what was decided in them.
+        </Empty>
+        <div className="btn-row">
+          <LinkButton href={MEET_CONNECT_HREF} variant="secondary" small>
+            Allow meeting notes
+          </LinkButton>
+        </div>
+      </Card>
+    );
+  }
+
+  const meetings = await loadMeetings(demo);
+  if (!meetings.ok) {
+    return <SectionProblem title="Recent meetings" icon="video" problem={problemFrom(meetings.error, "meet")} />;
+  }
+
+  const list = meetings.data;
+  const canAsk = !demo && chatConfigured();
+  const withTranscript = list.filter((m) => m.has_transcript).length;
+
+  return (
+    <Card
+      title="Recent meetings"
+      icon="video"
+      count={list.length || undefined}
+      aside={list.length > 0 ? <span className="hide-sm">Last 7 days</span> : undefined}
+      foot={
+        list.length > 0 && withTranscript === 0
+          ? "None of these has a transcript. Google only writes one when transcription was turned on during the call, which usually needs a paid Google Workspace plan."
+          : undefined
+      }
+    >
+      {list.length === 0 ? (
+        <Empty>No Google Meet calls in the last 7 days.</Empty>
+      ) : (
+        <ul className="rows">
+          {list.map((m) => {
+            const meta = [shortDayTime(m.start), m.ongoing ? "" : m.minutes ? `${m.minutes} min` : ""].filter(Boolean).join(" · ");
+            const ask = `What were the action items from the meeting "${m.title.slice(0, 80)}" on ${shortDayTime(m.start)}?`;
+            return (
+              <li className="row" key={m.id}>
+                <div className="row-main">
+                  <p className="row-title">{m.title}</p>
+                  <p className="row-meta">{meta}</p>
+                </div>
+                <div className="row-aside">
+                  {m.ongoing ? (
+                    <Pill tone="ok" dot>
+                      Live
+                    </Pill>
+                  ) : m.has_transcript ? (
+                    <Pill tone="ok">Transcript</Pill>
+                  ) : m.has_transcript === false ? (
+                    <Pill>No transcript</Pill>
+                  ) : null}
+                  {canAsk && m.has_transcript && (
+                    <LinkButton href={`/chat?q=${encodeURIComponent(ask)}`} variant="secondary" small>
+                      Action items
+                    </LinkButton>
+                  )}
                 </div>
               </li>
             );

@@ -73,13 +73,15 @@ const LABELS: Record<string, string> = {
   followup_id: "Follow-up",
   start_iso: "Starts",
   end_iso: "Ends",
+  add_meet_link: "Google Meet link",
 };
 
 const prettyLabel = (key: string) => LABELS[key] ?? key.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
 
 function plain(value: unknown): string {
   if (typeof value === "string") return value.trim();
-  if (typeof value === "number" || typeof value === "boolean") return String(value);
+  if (typeof value === "boolean") return value ? "Yes" : "No";
+  if (typeof value === "number") return String(value);
   return JSON.stringify(value);
 }
 
