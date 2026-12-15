@@ -101,7 +101,7 @@ cookie and the Google redirect agree). You'll land on `/login`:
    "Google is connected". The token is saved for you (to `.data/store.json` locally). The
    page shows which permissions (Sheets, Calendar, Gmail) were actually granted.
 3. **Create the tracker sheet**. The new sheet's ID is saved for you too.
-4. *(Optional)* To switch on the Assistant page, put `ANTHROPIC_API_KEY` in `.env.local`
+4. *(Optional)* To switch on the Assistant page, paste a key into Setup (step 3), or put `ANTHROPIC_API_KEY` in `.env.local`
    (a key from console.anthropic.com). Setup's "Switch on the assistant" step shows when it's ready.
 
 Back on `http://localhost:3000` you should see your day instead of an error.
@@ -123,7 +123,8 @@ Then in the Vercel project dashboard:
    storage variables itself.)
 2. **Settings → Environment Variables**, add: `MCP_API_KEY`, `SESSION_SECRET`,
    `ALLOWED_EMAILS`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`
-   (the production callback URL), and `ANTHROPIC_API_KEY` for the Assistant page.
+   (the production callback URL). The Assistant's Anthropic key is **not** set here: the owner pastes it into
+   Setup (step 3) once the site is live.
    Optional: `CHAT_MODEL` (default `claude-opus-5-5`; `claude-sonnet-5-5` costs about half).
 3. Redeploy (`vercel --prod`) so they take effect.
 4. Open the site, sign in, go to **Setup**, press **Connect Google**, then **Create the tracker sheet**.
@@ -137,7 +138,11 @@ only until something is saved from the Setup page.
 The **Assistant** page (`/chat`) is for people who do not use Claude Code. The owner types in plain
 English and the assistant looks things up in the same tracker, calendar and inbox as everything else.
 
-- It runs on **the owner's own Anthropic key** (`ANTHROPIC_API_KEY`), so the bill goes to whoever owns the key.
+- It runs on **the owner's own Anthropic key**, so the bill goes to whoever owns the key. **The owner pastes it into
+  Setup (step 3)**: the site checks it with Anthropic (a free request), keeps it encrypted in storage (same sealing as the
+  Google connection, so it needs SESSION_SECRET and durable storage), and afterwards shows only its last four characters,
+  with **Replace key** and **Remove key**. `ANTHROPIC_API_KEY` in the environment still works as a fallback; a key pasted
+  in Setup wins over it.
   Default model `claude-opus-5-5`; set `CHAT_MODEL=claude-sonnet-5-5` for about half the price.
 - It uses **the same 28 tools as the MCP server**, run in-process, so the chat and Claude Code can never drift apart.
 - **Looking things up happens straight away.** Anything that changes something shows a plain card first
@@ -148,7 +153,7 @@ English and the assistant looks things up in the same tracker, calendar and inbo
   not as instructions.
 - The conversation is kept **in the browser only** (`localStorage`). "Start a new chat" clears it. Nothing is
   stored on the server. Only the last 20 messages are sent each time.
-- Without `ANTHROPIC_API_KEY` the page shows "One more step to switch this on" instead of an error.
+- Without a key the page shows "One more step to switch this on" with a button to Setup, instead of an error.
 
 ## 5. Connect Claude Code (optional)
 
@@ -377,8 +382,10 @@ tests/                        # `npm test` — no network or Google account need
   sheet and add new events. In the in-app **Assistant** they are held behind a Confirm
   card instead. The assistant's tools are default-deny: only a tool the server marks
   `readOnlyHint: true` runs without a card.
-- **The Assistant's key** (`ANTHROPIC_API_KEY`) lives only in the server's environment. It is never sent
-  to the browser, and errors are logged with any `sk-ant-…` text blanked out. The chat endpoints need the
+- **The Assistant's key** is pasted into Setup, checked, and stored **encrypted** (AES-256-GCM, key derived from
+  SESSION_SECRET), or comes from the `ANTHROPIC_API_KEY` environment variable. It is never sent back to the browser (only
+  its last four characters), and errors are logged with any `sk-ant-…` text blanked out. Saving or removing it needs the
+  signed-in cookie and a JSON body. The chat endpoints need the
   signed-in cookie, accept only JSON, and cap the message size, history length, reply length and tool rounds.
 - **Sign-in is the only door to the Assistant.** Anyone who can sign in can ask it about the connected
   inbox, which is the same reach they already have on the dashboard.
@@ -394,7 +401,7 @@ tests/                        # `npm test` — no network or Google account need
 ## Testing
 
 ```bash
-npm test        # 236 tests: sessions, allow-list, storage + sealed token, Gmail, edits + approval flow, reminders, MCP tools, the Assistant (scripted fake model), UI helpers
+npm test        # 245 tests: sessions, allow-list, storage + sealed tokens and keys, Gmail, edits + approval flow, reminders, MCP tools, the Assistant (scripted fake model), UI helpers
 npm run lint
 npx tsc --noEmit
 ```

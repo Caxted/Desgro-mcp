@@ -2149,3 +2149,66 @@ details.more > :not(summary) {
     transition: none;
   }
 }
+
+/* ---------- assistant key (Setup, step 3) ---------- */
+
+.keysteps {
+  display: grid;
+  gap: 8px;
+  margin: 14px 0 12px;
+  padding-left: 20px;
+  color: var(--muted);
+}
+
+.keysteps strong {
+  color: var(--text);
+  font-weight: 620;
+}
+
+.keyform-label {
+  display: block;
+  margin-bottom: 6px;
+  font-weight: 620;
+}
+
+/* 16px so a phone doesn't zoom the page when the box is tapped. */
+.keyform-input {
+  width: 100%;
+  height: 48px;
+  padding: 0 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 16px;
+}
+
+.keyform-input::placeholder {
+  color: var(--muted);
+}
+
+.keyform-input:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+.keyform-input:disabled {
+  opacity: 0.6;
+}
+
+.keyform-help {
+  margin-top: 10px;
+}
+
+.keyline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin-top: 14px;
+}
+
+.keyline-label {
+  font-weight: 620;
+}

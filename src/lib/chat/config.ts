@@ -1,14 +1,19 @@
+import { getAnthropicKey } from "@/lib/settings";
+
 /**
  * Settings for the in-app assistant. It runs on an Anthropic key that belongs to whoever owns this site,
- * so what it costs is billed to them, not to us.
+ * so what it costs is billed to them, not to us. The owner pastes the key into Setup (step 3); the
+ * ANTHROPIC_API_KEY environment variable still works as a fallback.
  */
 
 /** Opus 5.5: the most capable model that is still quick enough for chat. Set CHAT_MODEL=claude-sonnet-5-5 to halve the price. */
 export const DEFAULT_CHAT_MODEL = "claude-opus-5-5";
 
-export const chatApiKey = (): string | null => process.env.ANTHROPIC_API_KEY?.trim() || null;
+/** The key to use, or null if there isn't one. Throws only if the place it is kept can't be reached. */
+export const chatApiKey = (): Promise<string | null> => getAnthropicKey();
 
-export const chatConfigured = (): boolean => chatApiKey() !== null;
+/** Is there a key? (If the place it is kept can't be reached, say no rather than break the page.) */
+export const chatConfigured = async (): Promise<boolean> => (await chatApiKey().catch(() => null)) !== null;
 
 export function chatModel(): string {
   const chosen = process.env.CHAT_MODEL?.trim();

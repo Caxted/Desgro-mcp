@@ -1,5 +1,5 @@
 import { Icon, type IconName } from "@/components/icons";
-import { Card } from "@/components/ui";
+import { Card, LinkButton } from "@/components/ui";
 import { requireSession } from "@/lib/auth";
 import { chatConfigured } from "@/lib/chat/config";
 import ChatPanel from "./chat-panel";
@@ -36,23 +36,19 @@ export default async function ChatPage({
 
       <div className="chat-layout">
         <div className="chat-main">
-          {chatConfigured() ? (
+          {(await chatConfigured()) ? (
             <ChatPanel initialQuestion={prefill} />
           ) : (
             <Card title="One more step to switch this on" icon="sparkle">
               <p className="muted">
-                The assistant isn&apos;t switched on for this site yet. Ask whoever set the site up to finish this last step. It
-                takes a couple of minutes.
+                The assistant runs on your own Anthropic key, and none has been added yet. Paste it in Setup (step 3). It takes a
+                couple of minutes, and you only do it once.
               </p>
-              <details className="more">
-                <summary>For whoever set up the site</summary>
-                <p>
-                  Create an API key at console.anthropic.com, in the account that should pay for the assistant, and add it to
-                  this site&apos;s settings as <code>ANTHROPIC_API_KEY</code>. On Vercel that&apos;s Settings, then Environment
-                  Variables, followed by a redeploy. Optional: <code>CHAT_MODEL</code> (default <code>claude-opus-5-5</code>; set{" "}
-                  <code>claude-sonnet-5-5</code> for about half the price).
-                </p>
-              </details>
+              <div className="btn-row">
+                <LinkButton href="/setup#assistant" variant="primary">
+                  Add my key in Setup
+                </LinkButton>
+              </div>
             </Card>
           )}
         </div>

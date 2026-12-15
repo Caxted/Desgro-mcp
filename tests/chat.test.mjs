@@ -406,7 +406,7 @@ test("when the assistant itself fails, the owner gets plain words, never the raw
   const make = (status, type, message) =>
     Anthropic.APIError.generate(status, { type: "error", error: { type, message: `${message} ${secretKey}` } }, `${status} ${message} ${secretKey}`, new Headers());
   const cases = [
-    [make(401, "authentication_error", "invalid x-api-key"), /key was refused/],
+    [make(401, "authentication_error", "invalid x-api-key"), /refused the assistant's key/],
     [make(429, "rate_limit_error", "slow down"), /busy/],
     [make(400, "invalid_request_error", "Your credit balance is too low"), /run out of credit/],
     [make(404, "not_found_error", "model: nope"), /model that exists/],
@@ -451,21 +451,21 @@ test("history: trimmed to recent messages, starts with the owner's words, and ba
   }
 });
 
-test("settings: the model can be changed, nonsense falls back, and a missing key is noticed", () => {
+test("settings: the model can be changed, nonsense falls back, and a missing key is noticed", async () => {
   const saved = { ...process.env };
   try {
     delete process.env.CHAT_MODEL;
     delete process.env.ANTHROPIC_API_KEY;
     assert.equal(chatModel(), DEFAULT_CHAT_MODEL);
-    assert.equal(chatConfigured(), false);
+    assert.equal(await chatConfigured(), false);
     process.env.CHAT_MODEL = "claude-sonnet-5-5";
     assert.equal(chatModel(), "claude-sonnet-5-5");
     process.env.CHAT_MODEL = "bad model; drop table";
     assert.equal(chatModel(), DEFAULT_CHAT_MODEL);
     process.env.ANTHROPIC_API_KEY = "  ";
-    assert.equal(chatConfigured(), false, "a blank key is no key");
+    assert.equal(await chatConfigured(), false, "a blank key is no key");
     process.env.ANTHROPIC_API_KEY = "sk-ant-x";
-    assert.equal(chatConfigured(), true);
+    assert.equal(await chatConfigured(), true);
   } finally {
     for (const k of Object.keys(process.env)) if (!(k in saved)) delete process.env[k];
     Object.assign(process.env, saved);

@@ -6,13 +6,13 @@ import Anthropic from "@anthropic-ai/sdk";
  */
 export function plainAssistantError(e: unknown): string {
   if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) {
-    return "The assistant's key was refused. Ask whoever set up this site to check it.";
+    return "Anthropic refused the assistant's key. Open Setup and paste a new one in step 3.";
   }
   if (e instanceof Anthropic.RateLimitError) {
     return "The assistant is busy right now. Try again in a minute.";
   }
   if (e instanceof Anthropic.BadRequestError && /credit balance|billing|payment/i.test(e.message)) {
-    return "The account that pays for the assistant has run out of credit. Ask whoever set up this site to top it up.";
+    return "The Anthropic account that pays for the assistant has run out of credit. Add credit at console.anthropic.com, then try again.";
   }
   if (e instanceof Anthropic.NotFoundError) {
     return "The assistant isn't set up with a model that exists. Ask whoever set up this site to check it.";

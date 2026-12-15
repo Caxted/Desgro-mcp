@@ -388,7 +388,7 @@ async function MeetingsCard({ demo, granted }: { demo: boolean; granted: boolean
   }
 
   const list = meetings.data;
-  const canAsk = !demo && chatConfigured();
+  const canAsk = !demo && (await chatConfigured());
   const withTranscript = list.filter((m) => m.has_transcript).length;
 
   return (

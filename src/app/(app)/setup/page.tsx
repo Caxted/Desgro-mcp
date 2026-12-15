@@ -5,9 +5,11 @@ import { Callout, LinkButton, Pill } from "@/components/ui";
 import { appUrl, requireSession } from "@/lib/auth";
 import { chatConfigured } from "@/lib/chat/config";
 import { loadStatus, trackerConfigured } from "@/lib/dashboard-data";
+import { anthropicKeyInfo, canSaveConnection } from "@/lib/settings";
 import { storeSummary } from "@/lib/store";
 import { connectExtraHref, problemFromStatus } from "@/lib/problems";
 import { missingCore } from "@/lib/scopes";
+import AssistantKeyForm from "./assistant-key-form";
 import BootstrapButton from "./bootstrap-button";
 
 export const dynamic = "force-dynamic";
@@ -28,7 +30,9 @@ export default async function SetupPage({
   const coreMissing = connected ? missingCore(status.groups) : [];
   const googleDone = connected && coreMissing.length === 0;
   const trackerReady = await trackerConfigured();
-  const assistantReady = chatConfigured();
+  // In sample mode this step shows its empty state, so nothing about the real key appears next to sample data.
+  const assistantReady = !demo && (await chatConfigured());
+  const keyInfo = demo ? null : await anthropicKeyInfo();
   const storage = storeSummary();
   const mcpUrl = appUrl("/api/mcp").toString();
   const command = `claude mcp add --transport http desgro ${mcpUrl} --header "Authorization: Bearer YOUR_MCP_API_KEY"`;
@@ -168,36 +172,14 @@ export default async function SetupPage({
         n={3}
         done={assistantReady}
         title="Switch on the assistant"
-        pill={assistantReady ? <Pill tone="ok">Ready</Pill> : <Pill>Needs one more step</Pill>}
+        pill={assistantReady ? <Pill tone="ok">Ready</Pill> : <Pill>Needs your key</Pill>}
       >
-        {assistantReady ? (
-          <>
-            <p className="muted">
-              Ask it about your day in your own words, or ask it to add a task or a meeting. It always shows you what it is
-              about to do and waits for your OK.
-            </p>
-            <div className="btn-row">
-              <LinkButton href="/chat" variant="secondary">
-                Open the assistant
-              </LinkButton>
-            </div>
-          </>
-        ) : (
-          <>
-            <p className="muted">
-              The assistant is the chat page where you ask questions and give instructions. It needs one last thing from
-              whoever set this site up, which takes a couple of minutes.
-            </p>
-            <details className="more">
-              <summary>For whoever set up this site</summary>
-              <p>
-                Create an API key at console.anthropic.com, in the account that should pay for the assistant, and add it to
-                this site&apos;s settings as <code>ANTHROPIC_API_KEY</code>. On Vercel that is Settings, Environment
-                Variables, then redeploy. Cost is billed to that account, by use.
-              </p>
-            </details>
-          </>
-        )}
+        <p className="muted">
+          {assistantReady
+            ? "Ask it about your day in your own words, or ask it to add a task or a meeting. It always shows you what it is about to do and waits for your OK."
+            : "The assistant is the chat page where you ask questions and give instructions. It runs on your own Anthropic account, so Anthropic bills you directly for what you use. Paste your key once, here."}
+        </p>
+        <AssistantKeyForm source={keyInfo?.source ?? null} hint={keyInfo?.hint ?? null} canSave={canSaveConnection()} demo={demo} />
       </Step>
 
       {/* ---------- for developers: other AI apps ---------- */}

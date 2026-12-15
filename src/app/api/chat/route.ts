@@ -27,12 +27,18 @@ export async function POST(req: NextRequest) {
   }
 
   const secret = sessionSecret();
-  const apiKey = chatApiKey();
+  let apiKey: string | null = null;
+  try {
+    apiKey = await chatApiKey();
+  } catch (e) {
+    console.error("[assistant] Couldn't read the assistant key:", errorForLog(e));
+    return json({ error: "storage", message: "The assistant couldn't load its settings just now. Try again in a minute." }, 503);
+  }
   if (!secret || !apiKey) {
     return json(
       {
         error: "not_configured",
-        message: "The assistant needs one more setup step. Ask whoever set up this site to finish it.",
+        message: "The assistant needs your Anthropic key. Open Setup and add it in step 3.",
       },
       503
     );

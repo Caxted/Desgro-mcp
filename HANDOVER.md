@@ -70,7 +70,7 @@ Then **Settings → Environment Variables**:
 | `ALLOWED_EMAILS` | **only the client's address(es)** | Everyone listed can see the connected inbox. **Remove your own address.** |
 | `SESSION_SECRET` | a **new** random value: `openssl rand -hex 32` | Do not reuse yours. Changing it later signs everyone out **and** means pressing Connect Google again |
 | `MCP_API_KEY` | a **new** random value, a different one | Only needed if they will use Claude Code / Claude.ai. Treat it like a password |
-| `ANTHROPIC_API_KEY` | the client's key from console.anthropic.com | Switches on the Assistant page. Set a **monthly spend limit** on the key's workspace |
+| `ANTHROPIC_API_KEY` | **leave it out** | The client pastes their own key into **Setup, step 3**, once the site is live (section E). Only set this variable if you can't use storage. |
 | `CHAT_MODEL` | *(optional)* | Default `claude-opus-5-5`. `claude-sonnet-5-5` costs about half and is fine for everyday questions |
 | `GOOGLE_CALENDAR_ID` | *(optional)* | Default `primary` |
 
@@ -95,7 +95,7 @@ Then **redeploy** so the settings take effect.
 1. Open the site → **Sign in with Google** (their account).
 2. **Setup → Connect Google** → approve. They land back on Setup with "Google is connected".
 3. **Setup → Create the tracker sheet.** Setup then shows the sheet as ready.
-4. Setup → **Switch on the assistant** should say **Ready**. If it says "Needs one more step", `ANTHROPIC_API_KEY` is missing or not redeployed.
+4. Setup → **Switch on the assistant**: the client creates a key at console.anthropic.com (API keys → Create key, with a little credit added under Billing), pastes it into the box and presses **Save key**. The site checks it with Anthropic (free), then the step says **Ready** and shows only the last four characters. Tell them to set a **monthly spend limit** in the Anthropic console. The key can be replaced or removed there at any time.
 5. *(Optional)* **Gmail drafts → Allow**, only if they want the assistant to save reply drafts. (Google has no "drafts only" permission, so this grant technically also allows sending. The app contains no code that sends mail, and a test enforces that.)
 
 - [ ] Signed in · [ ] Google connected · [ ] Tracker sheet created · [ ] Assistant shows Ready
@@ -149,7 +149,9 @@ Then **redeploy** so the settings take effect.
 | "Google is not connected yet" | Nothing saved, or `SESSION_SECRET` was changed | Setup → **Connect Google** |
 | Connect Google must be pressed **every week** | Consent screen is still in **Testing** | Section B step 2: publish it (or use Internal) |
 | Setup shows "This site can't remember your settings yet" | No Upstash storage connected | Section D, then redeploy |
-| Assistant says "One more step to switch this on" | `ANTHROPIC_API_KEY` missing | Add it in Vercel and redeploy |
+| Assistant says "One more step to switch this on" | No key pasted yet (or it was removed) | Setup → step 3 → paste the key |
+| "Anthropic didn't accept that key" when saving | Key copied incompletely, deleted, or switched off in the Anthropic console | Create a new key and paste it again |
+| Assistant worked, then says Anthropic refused the key | The key was deleted or the account is blocked; or `SESSION_SECRET` was changed (saved secrets become unreadable) | Paste a key again in Setup → step 3 |
 | Assistant says the key was refused | Wrong or revoked key | Make a new key in console.anthropic.com |
 | "Couldn't check this link just now. Nothing was changed." | Storage was unreachable for a moment | Try again in a minute |
 | Sign-in says "not allowed" | Their address is not in `ALLOWED_EMAILS` | Add it and redeploy |
