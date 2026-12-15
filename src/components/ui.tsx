@@ -187,12 +187,41 @@ export function SkeletonCard({ rows = 3 }: { rows?: number }) {
   );
 }
 
+/** Placeholder for the row of numbers at the top of Today. */
+export function GlanceSkeleton() {
+  return (
+    <div className="glance" aria-hidden="true">
+      {Array.from({ length: 4 }, (_, i) => (
+        <div key={i} className="stat stat-skel">
+          <div className="skel" style={{ width: 34, height: 34, borderRadius: 10 }} />
+          <div className="skel" style={{ width: "50%", height: 22 }} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Placeholder for the dashboard cards, in the same one-column / two-column shape as the real thing. */
+export function DashGridSkeleton() {
+  return (
+    <div className="dash" role="status" aria-label="Loading your day">
+      <div className="dash-main">
+        <SkeletonCard rows={3} />
+        <SkeletonCard rows={3} />
+      </div>
+      <div className="dash-side">
+        <SkeletonCard rows={2} />
+        <SkeletonCard rows={2} />
+      </div>
+    </div>
+  );
+}
+
 export function DashboardSkeleton() {
   return (
-    <div role="status" aria-label="Loading your day">
-      <SkeletonCard rows={3} />
-      <SkeletonCard rows={3} />
-      <SkeletonCard rows={2} />
-    </div>
+    <>
+      <GlanceSkeleton />
+      <DashGridSkeleton />
+    </>
   );
 }

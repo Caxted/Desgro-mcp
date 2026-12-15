@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { Shell } from "@/components/shell";
 import CopyButton from "@/components/copy-button";
 import { Icon } from "@/components/icons";
 import { Callout, LinkButton, Pill } from "@/components/ui";
@@ -18,7 +17,7 @@ export default async function SetupPage({
 }: {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
-  const session = await requireSession("/setup");
+  await requireSession("/setup");
   const params = await searchParams;
   const demo = params.demo === "1";
   const justConnected = params.connected === "1";
@@ -35,11 +34,13 @@ export default async function SetupPage({
   const command = `claude mcp add --transport http desgro ${mcpUrl} --header "Authorization: Bearer YOUR_MCP_API_KEY"`;
 
   return (
-    <Shell name={session.name} active="setup" demo={demo}>
-      <div className="hero">
-        <h1>Setup</h1>
-        <p className="sub">Three short steps, done once. Each one tells you when it&apos;s finished.</p>
-      </div>
+    <div className="page page-narrow">
+      <header className="page-head">
+        <div>
+          <h1>Setup</h1>
+          <p className="sub">Three short steps, done once. Each one tells you when it&apos;s finished.</p>
+        </div>
+      </header>
 
       {justConnected && !demo && (
         <Callout tone={googleDone ? "ok" : "warn"} title={googleDone ? "Google is connected" : "Google is connected, but something was left out"}>
@@ -219,7 +220,7 @@ export default async function SetupPage({
           </p>
         </details>
       </section>
-    </Shell>
+    </div>
   );
 }
 

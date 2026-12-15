@@ -179,8 +179,8 @@ read one email, "waiting for your reply"), a dashboard that shows it all,
 and **reminders** ("what needs you right now", with optional pop-ups before meetings).
 
 Also built: **storage** (Connect Google saves itself, approval links work once on Vercel) and the
-**Assistant page**, an in-app chat on the owner's own Anthropic key (section 4), and
-**Google Meet** (see "Google Meet" below).
+**Assistant page**, an in-app chat on the owner's own Anthropic key (section 4),
+**Google Meet** (see "Google Meet" below), and an **app-style design** (see "Phone and desktop" below).
 
 Not built yet (planned, one phase at a time):
 - **Reminders that reach you with no browser tab open** — email, WhatsApp, Telegram or phone push.
@@ -198,6 +198,23 @@ code that sends mail (a test fails the build if any ever appears).
 data, and `/approve?demo=1` shows a sample review screen (add `&kind=delete`,
 `&kind=sheet` or `&kind=email` for the others). Both are for the signed-in owner only,
 and the demo's buttons change nothing.
+
+## Phone and desktop
+
+The site is laid out twice, on purpose, rather than one page squeezed to fit:
+
+- **Computers (900px and wider):** a sidebar on the left (Today, Assistant, Setup, who is signed in, sign out).
+  Today shows four number tiles, then two columns: what needs attention, the schedule and the inbox on the left;
+  follow-ups, tasks, recent meetings and ideas on the right. The Assistant has a side panel listing what it can do.
+  Sign-in is a split screen.
+- **Phones and tablets:** a slim top bar (logo and an account menu) and a tab bar fixed to the bottom, with a
+  swipeable row of number chips, one column of cards, the chat box above the tab bar, and a "Confirm" bar that stays
+  on screen while you read a proposed change.
+- Switching tabs keeps the frame in place and shows a loading outline straight away, so it feels like an app.
+- **Install it:** the site has a web app manifest, so a phone can "Add to Home Screen" (iPhone: Share, then Add to
+  Home Screen; Android Chrome: menu, then Install app) and it opens in its own window. There is deliberately **no offline
+  mode**: the pages show a private calendar, inbox and task list, and none of that should be stored on the device.
+- Light and dark follow the device setting. Icons are in `public/icons/` and `src/app/` (`icon.svg`, `apple-icon.png`).
 
 ## Google Meet
 
@@ -298,17 +315,21 @@ src/
   app/
     api/mcp/route.ts          # the MCP endpoint (Bearer-key auth + transport)
     api/chat/                 # the Assistant's streaming endpoint + the "Confirm" endpoint (session required)
-    chat/                     # the Assistant page (server page, chat panel, browser-side chat store)
     api/auth/google/          # starts Google OAuth: ?mode=login (default) or ?mode=connect
     api/auth/google/callback/ # finishes it: verifies state + PKCE + ID token + allow-list
     api/auth/logout/          # POST-only sign out
     api/setup/bootstrap/      # creates the tracker sheet (session required)
-    approve/                  # where a proposed change waits for your OK (page, Server Action, form)
     api/reminders/meetings/   # what the browser's meeting alerts ask once a minute (session required)
     login/page.tsx            # "Sign in with Google"
-    setup/page.tsx            # setup: connection status, Connect Google, create sheet
-    page.tsx                  # dashboard
-  components/                 # shared UI: page shell, cards, the review of a change, icons
+    manifest.ts               # the "install as an app" file (name, colours, icons)
+    (app)/                    # everything you see once signed in; shares ONE frame (layout.tsx) so it doesn't reload between tabs
+      layout.tsx              #   draws the frame: sidebar on wide screens, top bar + tab bar on phones
+      loading.tsx             #   the outline shown while a page loads
+      page.tsx                #   Today (dashboard)
+      chat/                   #   the Assistant page (server page, chat panel, browser-side chat store)
+      approve/                #   where a proposed change waits for your OK (page, Server Action, form)
+      setup/                  #   setup: connection status, Connect Google, create sheet
+  components/                 # shared UI: app frame + navigation, cards, the review of a change, icons
   lib/
     session.ts                # signed cookies, allow-list, PKCE, safe-redirect (pure, tested)
     auth.ts                   # server-side session helpers (requireSession, cookies)

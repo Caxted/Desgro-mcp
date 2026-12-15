@@ -1,7 +1,17 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { Shell } from "@/components/shell";
-import { Card, DashboardSkeleton, Empty, LinkButton, Pill, ProblemCallout, SectionProblem, SkeletonCard, type Tone } from "@/components/ui";
+import {
+  Card,
+  DashGridSkeleton,
+  Empty,
+  GlanceSkeleton,
+  LinkButton,
+  Pill,
+  ProblemCallout,
+  SectionProblem,
+  SkeletonCard,
+  type Tone,
+} from "@/components/ui";
 import { AlertsToggle } from "@/components/meeting-alerts";
 import { Icon } from "@/components/icons";
 import { requireSession } from "@/lib/auth";
@@ -49,29 +59,40 @@ export default async function Home({
   const demo = (await searchParams).demo === "1";
 
   return (
-    <Shell name={session.name} active="today" demo={demo}>
-      <div className="hero">
-        <h1>
-          {greeting()}, {firstName(session.name)}
-        </h1>
-        <p className="sub">
-          {longDate()}
-          <Suspense fallback={null}>
-            <Summary demo={demo} />
-          </Suspense>
-        </p>
-      </div>
+    <div className="page page-wide">
+      <header className="page-head">
+        <div>
+          <h1>
+            {greeting()}, {firstName(session.name)}
+          </h1>
+          <p className="sub">{longDate()}</p>
+        </div>
+        {!demo && (
+          <div className="page-actions">
+            <LinkButton href="/chat" variant="secondary">
+              <Icon name="sparkle" size={17} />
+              Ask the assistant
+            </LinkButton>
+          </div>
+        )}
+      </header>
 
-      <Suspense fallback={<DashboardSkeleton />}>
+      <Suspense fallback={<GlanceSkeleton />}>
+        <Glance demo={demo} />
+      </Suspense>
+
+      <Suspense fallback={<DashGridSkeleton />}>
         <DashboardBody demo={demo} />
       </Suspense>
-    </Shell>
+    </div>
   );
 }
 
-// ---------- the one-line summary under the greeting ----------
+// ---------- the row of numbers under the greeting ----------
 
-async function Summary({ demo }: { demo: boolean }) {
+type Stat = { label: string; value: number | null; icon: "calendar" | "mail" | "list" | "bell"; href: string };
+
+async function Glance({ demo }: { demo: boolean }) {
   const status = await loadStatus(demo);
   if (status.state !== "connected") return null;
 
@@ -83,15 +104,29 @@ async function Summary({ demo }: { demo: boolean }) {
     withTracker ? loadFollowups(demo) : null,
   ]);
 
-  const parts: string[] = [];
-  if (events.ok) parts.push(events.data.length === 0 ? "Nothing on your calendar" : `${count(events.data.length, "event")} today`);
-  if (inbox.ok && inbox.data.reply.items.length > 0) {
-    parts.push(`${count(inbox.data.reply.items.length, "email")} to reply to`);
-  }
-  if (tasks?.ok && tasks.data.length > 0) parts.push(`${count(tasks.data.length, "open task")}`);
-  if (followups?.ok && followups.data.length > 0) parts.push(`${count(followups.data.length, "follow-up")} due`);
+  // A number that couldn't be loaded shows a dash, not a misleading zero.
+  const stats: Stat[] = [
+    { label: "Events today", value: events.ok ? events.data.length : null, icon: "calendar", href: "#schedule" },
+    { label: "Emails to reply to", value: inbox.ok ? inbox.data.reply.items.length : null, icon: "mail", href: "#inbox" },
+  ];
+  if (tasks) stats.push({ label: "Open tasks", value: tasks.ok ? tasks.data.length : null, icon: "list", href: "#tasks" });
+  if (followups) stats.push({ label: "Follow-ups due", value: followups.ok ? followups.data.length : null, icon: "bell", href: "#followups" });
 
-  return parts.length > 0 ? <> · {parts.join(" · ")}</> : null;
+  return (
+    <ul className="glance" aria-label="Today at a glance">
+      {stats.map((t) => (
+        <li key={t.label}>
+          <a className="stat" href={t.href}>
+            <span className="stat-icon" aria-hidden="true">
+              <Icon name={t.icon} size={18} />
+            </span>
+            <span className="stat-num">{t.value === null ? "–" : t.value.toLocaleString("en-IN")}</span>
+            <span className="stat-label">{t.label}</span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 // ---------- everything below the greeting ----------
@@ -102,18 +137,23 @@ async function DashboardBody({ demo }: { demo: boolean }) {
   // Nothing else can work until Google is linked, so that is the only thing on the page.
   if (status.state !== "connected") return <ProblemCallout problem={problemFromStatus(status)} />;
 
+  // One column on a phone, two on a wide screen: what needs you on the left, the lists you work through on the right.
   return (
-    <>
-      <RemindersCard demo={demo} />
-      <ScheduleCard demo={demo} />
-      <InboxCard demo={demo} />
-      {/* Meet is slower than the rest (a few calls per meeting), so it loads on its own and never holds the page up. */}
-      <Suspense fallback={<SkeletonCard rows={2} />}>
-        <MeetingsCard demo={demo} granted={status.groups.find((g) => g.id === "meet")?.granted ?? false} />
-      </Suspense>
-      <TrackerCards demo={demo} />
-      <AskCard />
-    </>
+    <div className="dash">
+      <div className="dash-main">
+        <RemindersCard demo={demo} />
+        <ScheduleCard demo={demo} />
+        <InboxCard demo={demo} />
+      </div>
+      <div className="dash-side">
+        <TrackerCards demo={demo} />
+        {/* Meet is slower than the rest (a few calls per meeting), so it loads on its own and never holds the page up. */}
+        <Suspense fallback={<SkeletonCard rows={2} />}>
+          <MeetingsCard demo={demo} granted={status.groups.find((g) => g.id === "meet")?.granted ?? false} />
+        </Suspense>
+        <AskCard />
+      </div>
+    </div>
   );
 }
 
@@ -213,7 +253,7 @@ async function ScheduleCard({ demo }: { demo: boolean }) {
   const phases = eventPhases(list, demo ? demoNow() : undefined);
 
   return (
-    <Card title="Today's schedule" icon="calendar" count={list.length || undefined}>
+    <Card id="schedule" title="Today's schedule" icon="calendar" count={list.length || undefined}>
       {list.length === 0 ? (
         <Empty>Nothing is scheduled today. A clear day.</Empty>
       ) : (
@@ -272,6 +312,7 @@ async function InboxCard({ demo }: { demo: boolean }) {
 
   return (
     <Card
+      id="inbox"
       title="Needs your reply"
       icon="mail"
       count={items.length || undefined}
@@ -451,6 +492,7 @@ function FollowupsCard({ rows }: { rows: RowWithClient[] }) {
   const shown = sorted.slice(0, MAX_ROWS);
   return (
     <Card
+      id="followups"
       title="Follow-ups due"
       icon="bell"
       count={rows.length || undefined}
@@ -482,6 +524,7 @@ function TasksCard({ rows }: { rows: RowWithClient[] }) {
   const shown = sorted.slice(0, MAX_ROWS);
   return (
     <Card
+      id="tasks"
       title="Open tasks"
       icon="list"
       count={rows.length || undefined}

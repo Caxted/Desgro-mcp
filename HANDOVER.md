@@ -138,6 +138,7 @@ Then **redeploy** so the settings take effect.
 - Chat history stays **in that browser only**. "Start a new chat" wipes it.
 - Costs: Vercel and Upstash on their plans, plus **Anthropic usage**, which grows with how much they chat. Check usage in console.anthropic.com.
 - Meeting pop-ups work **only while the site is open in a browser tab**. They do not reach a closed phone.
+- **On a phone, put it on the home screen:** open the site, then iPhone: Share, Add to Home Screen. Android Chrome: menu, Install app. It then opens like an app. It does not work offline (on purpose: it shows private data).
 
 ---
 
@@ -159,6 +160,6 @@ Then **redeploy** so the settings take effect.
 ## Known limits (be honest with the client)
 
 - **One owner.** Everyone in `ALLOWED_EMAILS` shares the one Google connection and can see that inbox.
-- **Not yet run on a live Vercel + Upstash site, or with a real Anthropic key.** Those were tested with stand-ins only. Real writes to Google have been tried once (adding a task, see section F); the Approve page's edits to a real event or cell have not. Section F is where they get checked.
+- **Not yet run with a real Anthropic key.** The live Vercel + Upstash site has been checked by signing in, connecting Google and reading real data; the assistant was tested with a scripted stand-in only. Real writes to Google have been tried once (adding a task, see section F); the Approve page's edits to a real event or cell have not. Section F is where they get checked.
 - The assistant is a language model: it can misread an email or sound sure when it is wrong. That is why every change needs a Confirm or an Approve.
 - Reminders reach them only in an open browser tab. Email / WhatsApp / push reminders are not built.

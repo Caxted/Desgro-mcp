@@ -1,6 +1,5 @@
 import { Icon, type IconName } from "@/components/icons";
 import { Review } from "@/components/review";
-import { Shell } from "@/components/shell";
 import { Callout, LinkButton, Pill, ProblemCallout } from "@/components/ui";
 import { requireSession, sessionSecret } from "@/lib/auth";
 import { describeProposal } from "@/lib/edits/approve";
@@ -33,7 +32,7 @@ export default async function ApprovePage({
   const demo = params.demo === "1";
   const token = typeof params.t === "string" ? params.t : "";
 
-  const session = await requireSession(demo ? "/approve?demo=1" : `/approve?t=${encodeURIComponent(token)}`);
+  await requireSession(demo ? "/approve?demo=1" : `/approve?t=${encodeURIComponent(token)}`);
 
   const result = demo
     ? ({ ok: true, preview: demoPreview(demoKind(params.kind)), stale: null, minutesLeft: 30 } as const)
@@ -41,17 +40,17 @@ export default async function ApprovePage({
 
   if (!result.ok) {
     return (
-      <Shell name={session.name} demo={demo}>
-        <div className="hero">
+      <div className="page page-narrow">
+        <header className="page-head">
           <h1>Review a change</h1>
-        </div>
+        </header>
         <ProblemCallout problem={result.problem} />
         <div className="btn-row">
-          <LinkButton href="/" variant="secondary">
+          <LinkButton href={demo ? "/?demo=1" : "/"} variant="secondary">
             Back to today
           </LinkButton>
         </div>
-      </Shell>
+      </div>
     );
   }
 
@@ -62,14 +61,14 @@ export default async function ApprovePage({
       : "Nothing changes until you press the button. Only you can approve this.";
 
   return (
-    <Shell name={session.name} demo={demo}>
-      <div className="hero">
+    <div className="page page-narrow">
+      <header className="page-head page-head-stack">
         <Pill tone={stale ? "warn" : "info"} dot>
           {stale ? "Out of date" : "For your review"}
         </Pill>
         <h1 className="approve-title">{preview.title}</h1>
         <p className="sub">{preview.summary}</p>
-      </div>
+      </header>
 
       <section className="card" aria-label="Review this change">
         <div className="card-head">
@@ -90,7 +89,7 @@ export default async function ApprovePage({
               <Review preview={preview} />
             </details>
             <div className="btn-row">
-              <LinkButton href="/" variant="secondary">
+              <LinkButton href={demo ? "/?demo=1" : "/"} variant="secondary">
                 Back to today
               </LinkButton>
             </div>
@@ -112,6 +111,6 @@ export default async function ApprovePage({
       <p className="footer-note">
         The assistant can only suggest changes. Nothing happens until you approve it here.
       </p>
-    </Shell>
+    </div>
   );
 }

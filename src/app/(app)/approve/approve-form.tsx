@@ -50,7 +50,7 @@ export default function ApproveForm({
   }
 
   return (
-    <form action={formAction} aria-busy={pending}>
+    <form action={formAction} aria-busy={pending} className="approve-form">
       <input type="hidden" name="token" value={token} />
 
       <div aria-live="polite">{state.status === "failed" && <ProblemCallout problem={state.problem} />}</div>

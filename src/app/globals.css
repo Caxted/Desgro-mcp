@@ -148,21 +148,104 @@ code {
   white-space: nowrap;
 }
 
-/* ---------- page shell ---------- */
+/* ---------- app frame ----------
+   Built phone-first, then re-laid-out for wide screens (>= 900px):
+     phones   slim top bar, the page, a tab bar fixed to the bottom
+     wide     a sidebar on the left, the page on the right
+   The same three links are drawn twice (sidebar + tabs) and CSS shows one of them. */
 
-.shell {
+:root {
+  --sidebar-w: 248px;
+  --appbar-h: 56px;
+  --tabbar-h: 62px;
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+}
+
+.app {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+.skip {
+  position: absolute;
+  left: 12px;
+  top: -60px;
+  z-index: 100;
+  padding: 10px 16px;
+  border-radius: 10px;
+  background: var(--ink);
+  color: var(--ink-text);
+  font-weight: 600;
+}
+
+.skip:focus {
+  top: 10px;
+}
+
+.app-main {
+  width: 100%;
+  padding: 0 max(14px, var(--safe-l)) calc(var(--tabbar-h) + var(--safe-b) + 28px) max(14px, var(--safe-r));
+}
+
+/* A page inside the frame. Each page picks how wide it wants to be. */
+.page {
   width: 100%;
   max-width: 760px;
   margin: 0 auto;
-  padding: 0 20px 72px;
 }
 
-.topbar {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 20px 0 8px;
+.page-narrow {
+  max-width: 820px;
 }
+
+.page-wide {
+  max-width: 1180px;
+}
+
+.page-chat {
+  max-width: 1080px;
+}
+
+.page-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 0 2px;
+}
+
+.page-head h1 {
+  font-size: 27px;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+}
+
+.page-head .sub {
+  margin-top: 6px;
+  color: var(--muted);
+}
+
+.page-head-stack {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+}
+
+.page-actions {
+  display: none;
+}
+
+.footer-note {
+  margin-top: 28px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* brand mark */
 
 .brand {
   display: flex;
@@ -186,41 +269,10 @@ code {
   color: var(--muted);
 }
 
-.nav {
-  display: flex;
-  gap: 2px;
-  margin-left: 14px;
-}
-
-.nav a {
-  padding: 6px 12px;
-  border-radius: 999px;
-  color: var(--muted);
-  font-size: 14px;
-  font-weight: 560;
-}
-
-.nav a:hover {
-  color: var(--text);
-  background: var(--surface-2);
-}
-
-.nav a[aria-current="page"] {
-  color: var(--text);
-  background: var(--surface);
-  box-shadow: inset 0 0 0 1px var(--line);
-}
-
-.me {
-  margin-left: auto;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
 .avatar {
-  width: 32px;
-  height: 32px;
+  flex: none;
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
   display: grid;
   place-items: center;
@@ -246,26 +298,278 @@ code {
   text-underline-offset: 3px;
 }
 
-.hero {
-  padding: 28px 0 4px;
+/* ----- phones: top bar ----- */
+
+.sidebar {
+  display: none;
 }
 
-.hero h1 {
-  font-size: 30px;
-  line-height: 1.15;
-  letter-spacing: -0.025em;
+.appbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: calc(var(--appbar-h) + var(--safe-t));
+  padding: var(--safe-t) max(14px, var(--safe-r)) 0 max(14px, var(--safe-l));
+  background: color-mix(in srgb, var(--bg) 86%, transparent);
+  -webkit-backdrop-filter: saturate(1.4) blur(14px);
+  backdrop-filter: saturate(1.4) blur(14px);
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
 }
 
-.hero .sub {
-  margin-top: 8px;
-  color: var(--muted);
+.brand-compact {
+  font-size: 16px;
 }
 
-.footer-note {
-  margin-top: 28px;
-  text-align: center;
+.avatar-btn {
+  position: relative;
+  border: 0;
+  cursor: pointer;
+  transition: transform 0.12s;
+}
+
+/* The circle looks 34px, but the tappable area reaches 46px. */
+.avatar-btn::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+}
+
+.avatar-btn:active {
+  transform: scale(0.94);
+}
+
+.usermenu {
+  position: relative;
+}
+
+.menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 10px);
+  z-index: 50;
+  min-width: 210px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: 0 14px 44px rgb(0 0 0 / 0.2);
+  animation: pop 0.14s ease-out;
+}
+
+.menu-name {
+  padding: 10px 12px 8px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--line);
   color: var(--muted);
   font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 46px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 11px;
+  background: none;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.menu-item:hover {
+  background: var(--surface-2);
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+}
+
+/* ----- phones: tab bar ----- */
+
+.tabbar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 40;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  height: calc(var(--tabbar-h) + var(--safe-b));
+  padding: 0 var(--safe-r) var(--safe-b) var(--safe-l);
+  background: color-mix(in srgb, var(--surface) 90%, transparent);
+  -webkit-backdrop-filter: saturate(1.4) blur(16px);
+  backdrop-filter: saturate(1.4) blur(16px);
+  border-top: 1px solid var(--line);
+}
+
+.tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 620;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.tab-icon {
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 30px;
+  border-radius: 999px;
+  transition: background 0.2s, color 0.2s, transform 0.12s;
+}
+
+.tab:active .tab-icon {
+  transform: scale(0.92);
+}
+
+.tab[aria-current="page"] {
+  color: var(--text);
+}
+
+.tab[aria-current="page"] .tab-icon {
+  color: var(--brand);
+  background: color-mix(in srgb, var(--brand) 14%, transparent);
+}
+
+/* ----- wide screens: sidebar ----- */
+
+@media (min-width: 900px) {
+  .app {
+    display: grid;
+    grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
+  }
+
+  .appbar,
+  .tabbar {
+    display: none;
+  }
+
+  .sidebar {
+    position: sticky;
+    top: 0;
+    align-self: start;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    height: 100vh;
+    height: 100dvh;
+    padding: 26px 14px 16px;
+    border-right: 1px solid var(--line);
+    background: var(--surface);
+  }
+
+  .sidebar-top {
+    padding: 2px 10px 22px;
+  }
+
+  .side-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .side-link {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 10px 12px;
+    border: 0;
+    border-radius: 12px;
+    background: none;
+    color: var(--muted);
+    font-size: 14.5px;
+    font-weight: 580;
+    text-align: left;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+  }
+
+  .side-link:hover {
+    background: var(--surface-2);
+    color: var(--text);
+  }
+
+  .side-link[aria-current="page"] {
+    background: var(--surface-2);
+    color: var(--text);
+  }
+
+  .side-link[aria-current="page"] svg {
+    color: var(--brand);
+  }
+
+  .sidebar-foot {
+    margin-top: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+  }
+
+  .usercard {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 8px 8px;
+  }
+
+  .usercard-text {
+    min-width: 0;
+  }
+
+  .usercard-name {
+    font-size: 14px;
+    font-weight: 620;
+  }
+
+  .usercard-sub {
+    color: var(--muted);
+    font-size: 12px;
+  }
+
+  .side-out {
+    font-size: 13.5px;
+  }
+
+  .app-main {
+    padding: 0 40px 72px;
+  }
+
+  .page-head {
+    padding: 38px 0 4px;
+  }
+
+  .page-head h1 {
+    font-size: 32px;
+  }
+
+  .page-actions {
+    display: block;
+  }
+
+  .card {
+    scroll-margin-top: 20px;
+  }
 }
 
 /* ---------- cards & lists ---------- */
@@ -812,32 +1116,60 @@ details.more > :not(summary) {
   margin-top: 8px;
 }
 
-/* ---------- sign-in ---------- */
+/* ---------- sign-in ----------
+   Phones: a dark banner with the logo, and the sign-in card overlapping its lower edge.
+   Wide screens: the dark panel on the left, the card centred on the right. */
 
-.auth-wrap {
+.auth-split {
   min-height: 100vh;
-  display: grid;
-  place-items: center;
-  padding: 20px;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+.auth-brand {
+  padding: calc(30px + var(--safe-t)) 24px 76px;
+  background: radial-gradient(520px 260px at 0% 0%, rgb(232 0 29 / 0.3), transparent 70%), #0b0b0c;
+  color: #f4f4f6;
+}
+
+.auth-brand .brand-sub {
+  color: rgb(255 255 255 / 0.55);
+}
+
+.auth-headline {
+  margin-top: 22px;
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+}
+
+.auth-points {
+  display: none;
+}
+
+.auth-panel {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 0 16px calc(32px + var(--safe-b));
+  margin-top: -44px;
 }
 
 .auth-card {
   width: 100%;
-  max-width: 400px;
-  padding: 38px 32px 30px;
+  max-width: 420px;
+  padding: 32px 28px 26px;
   border: 1px solid var(--line);
-  border-radius: 22px;
+  border-radius: 24px;
   background: var(--surface);
-  box-shadow: var(--shadow);
+  box-shadow: 0 10px 40px rgb(20 22 26 / 0.12);
   text-align: center;
 }
 
-.auth-card .brand {
-  justify-content: center;
-}
-
 .auth-card h1 {
-  margin-top: 22px;
   font-size: 24px;
   letter-spacing: -0.02em;
 }
@@ -852,11 +1184,12 @@ details.more > :not(summary) {
   align-items: center;
   justify-content: center;
   gap: 10px;
-  height: 48px;
+  height: 50px;
   border: 1px solid var(--line-strong);
-  border-radius: 12px;
+  border-radius: 13px;
   background: var(--surface);
   font-weight: 600;
+  transition: background 0.15s;
 }
 
 .google-btn:hover {
@@ -872,6 +1205,70 @@ details.more > :not(summary) {
 
 .auth-card .callout {
   text-align: left;
+}
+
+@media (min-width: 900px) {
+  .auth-split {
+    flex-direction: row;
+  }
+
+  .auth-brand {
+    flex: 0 0 46%;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 52px 64px;
+    background: radial-gradient(760px 520px at 0% 0%, rgb(232 0 29 / 0.32), transparent 65%), #0b0b0c;
+  }
+
+  .auth-brand .brand {
+    font-size: 19px;
+  }
+
+  .auth-headline {
+    margin-top: 0;
+    max-width: 15ch;
+    text-wrap: balance;
+    font-size: 44px;
+    line-height: 1.08;
+  }
+
+  .auth-points {
+    display: grid;
+    gap: 16px;
+    margin-top: 36px;
+    list-style: none;
+  }
+
+  .auth-points li {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    color: rgb(255 255 255 / 0.78);
+    font-size: 15px;
+  }
+
+  .auth-point-icon {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 34px;
+    height: 34px;
+    border-radius: 11px;
+    background: rgb(255 255 255 / 0.09);
+    color: #fff;
+  }
+
+  .auth-panel {
+    align-items: center;
+    margin-top: 0;
+    padding: 40px;
+  }
+
+  .auth-card {
+    padding: 40px 36px 32px;
+    box-shadow: var(--shadow);
+  }
 }
 
 /* ---------- review & approve ---------- */
@@ -1109,42 +1506,58 @@ details.more > :not(summary) {
 
 /* ---------- small screens ---------- */
 
+@media (max-width: 899.98px) {
+  /* Anchors from the number chips land below the sticky top bar. */
+  .card {
+    scroll-margin-top: calc(var(--appbar-h) + var(--safe-t) + 8px);
+  }
+}
+
 @media (max-width: 560px) {
-  .shell {
-    padding: 0 14px 56px;
-  }
-
-  .topbar {
-    gap: 6px;
-  }
-
-  .nav {
-    margin-left: 0;
-  }
-
-  .nav a {
-    padding: 6px 9px;
-  }
-
-  .me {
-    gap: 6px;
-  }
-
-  .brand-sub,
-  .me .who {
-    display: none;
-  }
-
-  .hero h1 {
-    font-size: 26px;
+  .page-head h1 {
+    font-size: 25px;
   }
 
   .card {
     padding: 16px;
   }
 
+  .row {
+    gap: 12px;
+  }
+
   .row-time {
-    flex-basis: 76px;
+    flex-basis: 70px;
+  }
+
+  /* A row's right-hand side (a status plus a button) drops under the text instead of squeezing it. */
+  .row-aside {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .row:has(.row-aside .btn) {
+    flex-wrap: wrap;
+  }
+
+  .row:has(.row-aside .btn):not(:has(.row-time)) .row-main {
+    flex-basis: calc(100% - 4px);
+  }
+
+  .row:has(.row-aside .btn) .row-aside {
+    flex-basis: 100%;
+    justify-content: flex-start;
+  }
+
+  /* In the schedule, the button lines up under the title, not under the time. */
+  .row:has(.row-time) .row-aside {
+    padding-left: 82px;
+  }
+
+  /* Bigger touch targets for the buttons that sit in rows. */
+  .btn-sm {
+    height: 36px;
+    padding: 0 14px;
   }
 
   .hide-sm {
@@ -1174,9 +1587,37 @@ details.more > :not(summary) {
   .diff-same {
     grid-column: auto;
   }
+}
 
-  .auth-card {
-    padding: 30px 22px 24px;
+@media (max-width: 899.98px) {
+  /* The "Confirm" bar stays on screen above the tab bar, so you never scroll for it. */
+  .approve-form {
+    display: contents;
+  }
+
+  .approve-actions {
+    position: sticky;
+    bottom: calc(var(--tabbar-h) + var(--safe-b) + 10px);
+    z-index: 5;
+    margin: 20px -4px 0;
+    padding: 10px;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    background: color-mix(in srgb, var(--surface) 94%, transparent);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    box-shadow: 0 8px 28px rgb(20 22 26 / 0.12);
+  }
+
+  .approve-actions .btn {
+    flex: 1;
+    height: 46px;
+  }
+}
+
+@media (min-width: 900px) {
+  .approve-form {
+    display: block;
   }
 }
 
@@ -1424,4 +1865,287 @@ details.more > :not(summary) {
 }
 .prompts li:has(a):hover {
   background: var(--line);
+}
+
+/* ---------- today: numbers at a glance + the card grid ---------- */
+
+/* Phones: a row of small chips you can swipe sideways. */
+.glance {
+  list-style: none;
+  display: flex;
+  gap: 10px;
+  margin: 16px -14px 0;
+  padding: 2px 14px 6px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: 14px;
+  scrollbar-width: none;
+}
+
+.glance::-webkit-scrollbar {
+  display: none;
+}
+
+.glance > li {
+  flex: 0 0 auto;
+  scroll-snap-align: start;
+}
+
+.stat {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 16px 9px 9px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  white-space: nowrap;
+  transition: border-color 0.15s, transform 0.15s;
+}
+
+.stat:active {
+  transform: scale(0.97);
+}
+
+.stat-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  background: var(--surface-2);
+  color: var(--muted);
+}
+
+.stat-num {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.stat-label {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.stat-skel {
+  width: 150px;
+  box-shadow: none;
+}
+
+/* Phones and tablets: one column, in reading order. */
+.dash-main,
+.dash-side {
+  min-width: 0;
+}
+
+/* Wide screens: the four numbers become tiles. */
+@media (min-width: 900px) {
+  .glance {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 14px;
+    margin: 24px 0 0;
+    padding: 0;
+    overflow: visible;
+  }
+
+  .stat {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    height: 100%;
+    padding: 16px 18px 15px;
+    border-radius: var(--radius);
+  }
+
+  .stat:hover {
+    border-color: var(--line-strong);
+    transform: translateY(-1px);
+  }
+
+  .stat-icon {
+    margin-bottom: 10px;
+  }
+
+  .stat-num {
+    font-size: 32px;
+    line-height: 1.1;
+  }
+
+  .stat-label {
+    font-size: 13.5px;
+  }
+
+  .stat-skel {
+    width: auto;
+    gap: 14px;
+    align-items: flex-start;
+  }
+}
+
+/* Wide enough for two columns: what needs you on the left, the lists you work through on the right. */
+@media (min-width: 1240px) {
+  .dash {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 372px;
+    gap: 0 24px;
+    align-items: start;
+  }
+}
+
+/* ---------- assistant: layout around the conversation ---------- */
+
+.chat-layout {
+  display: block;
+}
+
+.chat-main {
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+.chat-rail {
+  display: none;
+}
+
+/* Phones: the input box sits just above the tab bar. */
+.chat-input {
+  bottom: calc(var(--tabbar-h) + var(--safe-b) + 10px);
+}
+
+.chat-end {
+  scroll-margin-bottom: calc(var(--tabbar-h) + var(--safe-b) + 120px);
+}
+
+@media (min-width: 900px) {
+  .chat-input {
+    bottom: 24px;
+  }
+
+  .chat-end {
+    scroll-margin-bottom: 120px;
+  }
+
+  .chat-log {
+    min-height: calc(100dvh - 360px);
+  }
+}
+
+/* Room for the side panel. */
+@media (min-width: 1160px) {
+  .chat-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 300px;
+    gap: 32px;
+    align-items: start;
+  }
+
+  .chat-main {
+    max-width: none;
+    margin: 0;
+  }
+
+  .chat-rail {
+    display: block;
+    position: sticky;
+    top: 28px;
+    margin-top: 16px;
+    padding: 22px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: var(--shadow);
+  }
+}
+
+.rail-title {
+  font-size: 15px;
+  margin-bottom: 14px;
+}
+
+.rail-list {
+  list-style: none;
+  display: grid;
+  gap: 16px;
+}
+
+.rail-list li {
+  display: flex;
+  gap: 12px;
+}
+
+.rail-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--muted);
+}
+
+.rail-name {
+  font-size: 14px;
+  font-weight: 620;
+}
+
+.rail-text {
+  margin-top: 1px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.rail-note {
+  display: flex;
+  gap: 10px;
+  margin-top: 20px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--ok-bg);
+  color: var(--ok);
+  font-size: 13px;
+  font-weight: 560;
+  line-height: 1.45;
+}
+
+.rail-note svg {
+  flex: none;
+  margin-top: 1px;
+}
+
+/* ---------- motion ---------- */
+
+/* Pages ease in, so moving between tabs feels like one app rather than a reload. */
+.page {
+  animation: page-in 0.22s ease-out both;
+}
+
+.page-loading {
+  animation: none;
+}
+
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page,
+  .menu {
+    animation: none;
+  }
+
+  .tab-icon,
+  .stat,
+  .avatar-btn {
+    transition: none;
+  }
 }

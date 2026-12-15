@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { Icon, type IconName } from "@/components/icons";
 import { Callout } from "@/components/ui";
 import { authConfigProblems, getSession } from "@/lib/auth";
 import { sanitizeNext } from "@/lib/session";
@@ -22,6 +23,14 @@ const MESSAGES: Record<string, { text: string; help?: string }> = {
   config: { text: "Sign-in isn't fully set up yet. Whoever set up this site needs to finish it." },
 };
 
+/** What the site does, shown beside the sign-in box on wide screens and in a short banner above it on phones. */
+const PITCH: { icon: IconName; text: string }[] = [
+  { icon: "calendar", text: "Today's schedule, with a one-tap Join for video calls" },
+  { icon: "mail", text: "The emails that are waiting on your answer" },
+  { icon: "list", text: "Tasks and follow-ups from your own sheet" },
+  { icon: "sparkle", text: "An assistant that looks things up and lines up changes for your OK" },
+];
+
 export default async function LoginPage({
   searchParams,
 }: {
@@ -36,54 +45,71 @@ export default async function LoginPage({
   const error = typeof params.error === "string" ? MESSAGES[params.error] : undefined;
 
   return (
-    <main className="auth-wrap">
-      <div className="auth-card">
+    <main className="auth-split">
+      <section className="auth-brand">
         <div className="brand">
           <span className="brand-dot" aria-hidden="true" />
           <span>
             DesGro <span className="brand-sub">Daily</span>
           </span>
         </div>
+        <div className="auth-pitch">
+          <p className="auth-headline">Your day, in one place.</p>
+          <ul className="auth-points">
+            {PITCH.map((x) => (
+              <li key={x.text}>
+                <span className="auth-point-icon" aria-hidden="true">
+                  <Icon name={x.icon} size={17} />
+                </span>
+                {x.text}
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
 
-        <h1>Welcome back</h1>
-        <p className="lead">Sign in to see your day.</p>
+      <section className="auth-panel">
+        <div className="auth-card">
+          <h1>Welcome back</h1>
+          <p className="lead">Sign in to see your day.</p>
 
-        {error && (
-          <Callout tone="bad" title="Couldn't sign you in">
-            {error.text}
-            {error.help && (
-              <details className="more">
-                <summary>How do I fix this?</summary>
-                <p>{error.help}</p>
-              </details>
-            )}
-          </Callout>
-        )}
+          {error && (
+            <Callout tone="bad" title="Couldn't sign you in">
+              {error.text}
+              {error.help && (
+                <details className="more">
+                  <summary>How do I fix this?</summary>
+                  <p>{error.help}</p>
+                </details>
+              )}
+            </Callout>
+          )}
 
-        {problems.length > 0 ? (
-          <Callout tone="warn" title="Sign-in isn't set up yet">
-            Whoever set up this site needs to add these settings (in the <code>.env.local</code> file, or the hosting settings), then
-            refresh this page:
-            <ul style={{ margin: "8px 0 0", paddingLeft: 18 }}>
-              {problems.map((p) => (
-                <li key={p} style={{ marginTop: 6 }}>
-                  {p}
-                </li>
-              ))}
-            </ul>
-          </Callout>
-        ) : (
-          <a className="google-btn" href={`/api/auth/google?next=${encodeURIComponent(next)}`} style={{ marginTop: error ? 16 : 0 }}>
-            <GoogleG />
-            Continue with Google
-          </a>
-        )}
+          {problems.length > 0 ? (
+            <Callout tone="warn" title="Sign-in isn't set up yet">
+              Whoever set up this site needs to add these settings (in the <code>.env.local</code> file, or the hosting settings), then
+              refresh this page:
+              <ul style={{ margin: "8px 0 0", paddingLeft: 18 }}>
+                {problems.map((p) => (
+                  <li key={p} style={{ marginTop: 6 }}>
+                    {p}
+                  </li>
+                ))}
+              </ul>
+            </Callout>
+          ) : (
+            <a className="google-btn" href={`/api/auth/google?next=${encodeURIComponent(next)}`} style={{ marginTop: error ? 16 : 0 }}>
+              <GoogleG />
+              Continue with Google
+            </a>
+          )}
 
-        <p className="fine">
-          Signing in only shares your name and email. It doesn&apos;t give this app access to your mail, calendar or
-          sheets.
-        </p>
-      </div>
+          <p className="fine">
+            Signing in only shares your name and email. It doesn&apos;t give this app access to your mail, calendar or
+            sheets.
+          </p>
+        </div>
+      </section>
     </main>
   );
 }
