@@ -1,0 +1,152 @@
+# Handover checklist: giving this app to the client
+
+Goal: after handover, **everything runs under the client's own accounts**, and nothing of yours is left in it.
+Work top to bottom. Tick each box.
+
+The app is built for **one business** (one owner's Google connection). That is the right fit for this client.
+
+---
+
+## A. Accounts the client owns (they create these, you can help)
+
+| # | What | Why it must be theirs |
+|---|---|---|
+| 1 | **The Google account** whose Calendar, Gmail and Sheets the app should use | The app acts as this account |
+| 2 | **A Google Cloud project** (console.cloud.google.com) | Holds the "Sign in / Connect Google" permission screen |
+| 3 | **A Vercel account / team** (vercel.com) | Hosts the site. For a business, use a paid (Pro) plan; Vercel's free plan is for personal, non-commercial use |
+| 4 | **An Anthropic account with billing** (console.anthropic.com) | The Assistant page is billed to whoever owns this key |
+
+- [ ] Client has all four, and you have been added as a **member** (not owner) wherever you still need to help.
+
+---
+
+## B. Google Cloud (in the client's project)
+
+1. **APIs & Services → Library**: enable **Google Sheets API**, **Google Calendar API**, **Gmail API**.
+2. **OAuth consent screen**:
+   - Client uses **Google Workspace** (work email on their own domain)? Choose **Internal**. Done, no warning screens, no weekly reconnect.
+   - Client uses a plain **@gmail.com**? Choose **External**, fill in app name + their email, then press **Publish app** so the status says **In production**.
+     If you leave it on "Testing", Google disconnects the app **every 7 days** and they would have to press Connect Google weekly.
+     In production, Google may show a "hasn't verified this app" screen the first time: **Advanced → Go to (app)** is fine for the owner's own app.
+3. **Credentials → Create credentials → OAuth client ID → Web application.**
+   Authorized redirect URI: `https://THEIR-DOMAIN/api/auth/google/callback` (exactly; add `http://localhost:3000/api/auth/google/callback` only if you will still test locally).
+4. Copy the **Client ID** and **Client secret**. Put them in Vercel (section D), nowhere else.
+
+- [ ] Three APIs enabled · [ ] Consent screen set (Internal, or External + In production) · [ ] OAuth client created · [ ] Redirect URI matches the live domain
+
+---
+
+## C. Code and hosting
+
+The project folder currently sits **inside a git repository in your home folder**, and it is not tracked on its own. Give the client their own repo:
+
+```bash
+cd desgro-mcp
+git init
+git add .
+git status        # check: no .env.local, no client_secret_*.json, no .data/ in the list
+git commit -m "DesGro Daily Tracker"
+```
+
+Then push to a repository the client owns (their GitHub), and **import it in Vercel**.
+
+- [ ] Own repo created, secrets not in it (`.gitignore` already blocks `.env*` except `.env.example`, `.data/`, `client_secret_*.json`)
+- [ ] Vercel project created from that repo
+
+---
+
+## D. Settings in Vercel
+
+**Storage first:** Vercel project → **Storage → Create → Upstash Redis** (free tier is plenty) → connect it to this project.
+Vercel adds `KV_REST_API_URL` and `KV_REST_API_TOKEN` itself. Without this, "Connect Google" cannot save itself, and Setup shows a warning.
+
+Then **Settings → Environment Variables**:
+
+| Name | Value | Notes |
+|---|---|---|
+| `GOOGLE_CLIENT_ID` | from section B | |
+| `GOOGLE_CLIENT_SECRET` | from section B | Secret |
+| `GOOGLE_REDIRECT_URI` | `https://THEIR-DOMAIN/api/auth/google/callback` | Must match section B exactly |
+| `ALLOWED_EMAILS` | **only the client's address(es)** | Everyone listed can see the connected inbox. **Remove your own address.** |
+| `SESSION_SECRET` | a **new** random value: `openssl rand -hex 32` | Do not reuse yours. Changing it later signs everyone out **and** means pressing Connect Google again |
+| `MCP_API_KEY` | a **new** random value, a different one | Only needed if they will use Claude Code / Claude.ai. Treat it like a password |
+| `ANTHROPIC_API_KEY` | the client's key from console.anthropic.com | Switches on the Assistant page. Set a **monthly spend limit** on the key's workspace |
+| `CHAT_MODEL` | *(optional)* | Default `claude-opus-5-5`. `claude-sonnet-5-5` costs about half and is fine for everyday questions |
+| `GOOGLE_CALENDAR_ID` | *(optional)* | Default `primary` |
+
+**Do not set** `GOOGLE_REFRESH_TOKEN` or `GOOGLE_SHEET_ID`. The Setup page saves both for the client.
+
+Then **redeploy** so the settings take effect.
+
+- [ ] Upstash connected · [ ] All values above set (all new, none copied from your own `.env.local`) · [ ] Redeployed
+
+---
+
+## E. First run (the client does this, on the live site, about 5 minutes)
+
+1. Open the site → **Sign in with Google** (their account).
+2. **Setup → Connect Google** → approve. They land back on Setup with "Google is connected".
+3. **Setup → Create the tracker sheet.** Setup then shows the sheet as ready.
+4. Setup → **Switch on the assistant** should say **Ready**. If it says "Needs one more step", `ANTHROPIC_API_KEY` is missing or not redeployed.
+5. *(Optional)* **Gmail drafts → Allow**, only if they want the assistant to save reply drafts. (Google has no "drafts only" permission, so this grant technically also allows sending. The app contains no code that sends mail, and a test enforces that.)
+
+- [ ] Signed in · [ ] Google connected · [ ] Tracker sheet created · [ ] Assistant shows Ready
+
+---
+
+## F. Try it for real before you leave (about 20 minutes)
+
+Until now the editing and chat features were only tested against **fake** Google and a **scripted stand-in for the model**. This is the first time they meet the real thing. Use harmless test data and delete it afterwards.
+
+- [ ] **Assistant → "What's on my calendar today?"** It answers with no confirmation card.
+- [ ] **"Add a task: handover test, due Friday."** A **Confirm** card appears with the task shown in plain words. Press **Not now**; nothing is added. Ask again, press **Confirm**; the task appears in the Tasks tab of the sheet. Press Confirm on the same card again: refused.
+- [ ] **"Move my <a test event> to 3pm."** The assistant shows a link to the review page. Open it, check the before/after, press **Approve**; the event moves in Google Calendar. Reopen the link: it says "This change was already handled".
+- [ ] **Open an old link after waiting 30+ minutes** (or just trust the test): it says "This link isn't valid any more".
+- [ ] **Look at the answer quality** on three questions the client really asks (e.g. "Who do I owe a reply?"). If the wording is off, tell me; the instructions are in `src/lib/chat/prompt.ts`.
+- [ ] Delete the test task and put the test event back.
+
+---
+
+## G. Clean-up: remove everything of yours
+
+- [ ] **Delete the two `client_secret_*.json` files** in the project folder (they contain a client secret).
+- [ ] **Delete your own `.env.local`** from anything you hand over (zip/USB), or hand over only the repo.
+- [ ] If your **development Google Cloud project** is no longer needed, delete it. Otherwise it keeps working with your old secret.
+- [ ] Remove your sign-in address from `ALLOWED_EMAILS` and redeploy.
+- [ ] On your own Google account: myaccount.google.com → **Security → Third-party apps and services** → remove the dev app, so your old refresh token stops working.
+- [ ] Make sure the **client**, not you, is the owner of the Vercel project, the Upstash database, the Google Cloud project and the Anthropic key.
+
+---
+
+## H. What to tell the client (short version)
+
+- **Open the site, sign in.** Today shows what needs them now. **Assistant** answers questions in plain English.
+- The assistant **never changes anything on its own**: anything that adds or edits shows a card with **Confirm / Not now**. Bigger changes (moving events, editing sheet cells, saving a draft) open a review page first.
+- It **cannot send emails**.
+- Chat history stays **in that browser only**. "Start a new chat" wipes it.
+- Costs: Vercel and Upstash on their plans, plus **Anthropic usage**, which grows with how much they chat. Check usage in console.anthropic.com.
+- Meeting pop-ups work **only while the site is open in a browser tab**. They do not reach a closed phone.
+
+---
+
+## If something goes wrong
+
+| What they see | What it means | Fix |
+|---|---|---|
+| "Google is not connected yet" | Nothing saved, or `SESSION_SECRET` was changed | Setup → **Connect Google** |
+| Connect Google must be pressed **every week** | Consent screen is still in **Testing** | Section B step 2: publish it (or use Internal) |
+| Setup shows "This site can't remember your settings yet" | No Upstash storage connected | Section D, then redeploy |
+| Assistant says "One more step to switch this on" | `ANTHROPIC_API_KEY` missing | Add it in Vercel and redeploy |
+| Assistant says the key was refused | Wrong or revoked key | Make a new key in console.anthropic.com |
+| "Couldn't check this link just now. Nothing was changed." | Storage was unreachable for a moment | Try again in a minute |
+| Sign-in says "not allowed" | Their address is not in `ALLOWED_EMAILS` | Add it and redeploy |
+| Google error `redirect_uri_mismatch` | `GOOGLE_REDIRECT_URI` and the Google Cloud list differ | Make them identical, character for character |
+
+---
+
+## Known limits (be honest with the client)
+
+- **One owner.** Everyone in `ALLOWED_EMAILS` shares the one Google connection and can see that inbox.
+- **Not yet run on a live Vercel + Upstash site, with a real Anthropic key, or with a real write to Google.** Those were tested with stand-ins only; section F is where they get checked for real.
+- The assistant is a language model: it can misread an email or sound sure when it is wrong. That is why every change needs a Confirm or an Approve.
+- Reminders reach them only in an open browser tab. Email / WhatsApp / push reminders are not built.

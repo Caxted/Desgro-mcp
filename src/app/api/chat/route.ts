@@ -1,0 +1,94 @@
+import { NextRequest } from "next/server";
+import Anthropic from "@anthropic-ai/sdk";
+import { sessionFromRequest, sessionSecret } from "@/lib/auth";
+import { chatApiKey, chatModel } from "@/lib/chat/config";
+import { cleanHistory } from "@/lib/chat/history";
+import { runChat, type ChatEvent } from "@/lib/chat/run";
+import { openToolbox } from "@/lib/chat/toolbox";
+import { plainAssistantError, errorForLog } from "@/lib/chat/errors";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+// The longest a single answer may take. 60 seconds is allowed on every Vercel plan.
+export const maxDuration = 60;
+
+const json = (body: object, status: number) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
+
+/**
+ * One question to the assistant. The answer streams back as lines of JSON (see ChatEvent in lib/chat/run.ts),
+ * so the page can show it as it is written.
+ */
+export async function POST(req: NextRequest) {
+  // Only the signed-in owner. The assistant can read their inbox, so this is not optional.
+  if (!sessionFromRequest(req)) return json({ error: "signin", message: "Please sign in again." }, 401);
+  // A web page on another site can't send a JSON body with the owner's cookie, so this also closes that door.
+  if (!(req.headers.get("content-type") ?? "").includes("application/json")) {
+    return json({ error: "bad_request", message: "That request wasn't understood." }, 400);
+  }
+
+  const secret = sessionSecret();
+  const apiKey = chatApiKey();
+  if (!secret || !apiKey) {
+    return json(
+      {
+        error: "not_configured",
+        message: "The assistant needs one more setup step. Ask whoever set up this site to finish it.",
+      },
+      503
+    );
+  }
+
+  let body: { messages?: unknown } = {};
+  try {
+    body = (await req.json()) as typeof body;
+  } catch {
+    /* handled below as "nothing to answer" */
+  }
+  const history = cleanHistory(body.messages);
+  if (!history) return json({ error: "bad_request", message: "Type a question first." }, 400);
+
+  const encoder = new TextEncoder();
+  const stream = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      const send = (event: ChatEvent) => {
+        try {
+          controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
+        } catch {
+          /* the page was closed: nobody is listening any more */
+        }
+      };
+      let toolbox: Awaited<ReturnType<typeof openToolbox>> | null = null;
+      try {
+        toolbox = await openToolbox();
+        await runChat({
+          client: new Anthropic({ apiKey }),
+          model: chatModel(),
+          toolbox,
+          history,
+          secret,
+          emit: send,
+          signal: req.signal,
+        });
+      } catch (e) {
+        console.error("[assistant]", errorForLog(e));
+        send({ type: "error", message: plainAssistantError(e) });
+      } finally {
+        await toolbox?.close();
+        send({ type: "done" });
+        try {
+          controller.close();
+        } catch {
+          /* already closed */
+        }
+      }
+    },
+  });
+
+  return new Response(stream, {
+    headers: {
+      "Content-Type": "application/x-ndjson; charset=utf-8",
+      "Cache-Control": "no-store",
+      "X-Accel-Buffering": "no", // don't let a proxy hold the answer back until it is finished
+    },
+  });
+}

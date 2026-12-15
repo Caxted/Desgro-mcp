@@ -1,0 +1,367 @@
+# DesGro Daily Tracker — web app + assistant + MCP server
+
+A small Next.js app that is **three things in one**:
+- a one-page dashboard (today's calendar, due follow-ups, open tasks),
+- an **Assistant** page: a chat inside the app ("what's due today?", "add a task to call
+  Havor on Friday") that runs on the owner's own Anthropic key, and
+- a remote **MCP server** at `/api/mcp` that Claude Code (or Claude.ai, via a
+  custom connector) can talk to directly, for people who prefer that.
+
+Handing this to a client? Read **[HANDOVER.md](HANDOVER.md)** first. It is the
+step-by-step checklist (their own Google project, hosting, storage and Anthropic key).
+
+Data lives in one Google Sheet (Clients / Tasks / Followups tabs), your Google
+Calendar, and (read-only) your Gmail inbox. This is built for **one owner**:
+the dashboard is behind **Sign in with Google** and an allow-list, and the MCP
+endpoint is gated by one shared API key. Claude can *suggest* edits to existing
+events, sheets and email drafts, but nothing changes until you approve it on a
+review page (see "How edits stay under your control").
+
+## How access works (read this once)
+
+There are two separate Google connections, on purpose:
+
+| | What it is | What it can see | Where it lives |
+|---|---|---|---|
+| **Sign in with Google** | Proves *who is using the dashboard* | Your name and email only | A signed, HttpOnly cookie (7 days) |
+| **Connect Google** | Lets the app act on *your* Sheets / Calendar / Gmail | Sheets, Calendar, Gmail (read-only; email drafts are an optional extra) | Saved **encrypted** in the app's storage (see "Storage" below). Nothing to copy or paste |
+
+Only addresses listed in `ALLOWED_EMAILS` can sign in. That matters: the app uses
+**one** stored Google connection (the owner's), so everyone who can sign in sees the
+owner's inbox through the dashboard. List only the business owner (and anyone who should
+see that inbox). Per-person connections are not built; this app is made for one business.
+
+## Storage (what the app remembers)
+
+A small key-value store holds the few things that must survive a restart:
+
+| What | Why |
+|---|---|
+| The Google connection (refresh token) | Pressing **Connect Google** on the Setup page saves it. No env-var pasting, no redeploy |
+| The tracker sheet's ID | Pressing **Create the tracker sheet** saves it |
+| "This approval link was used" markers | Makes an approval link work exactly once, on every server instance |
+
+Where it lives:
+- **On your own computer:** a git-ignored file, `.data/store.json`. Nothing to set up.
+- **On Vercel:** an **Upstash Redis** database (free tier is plenty). In Vercel: *Storage → Create →
+  Upstash Redis → connect to this project*. Vercel adds `KV_REST_API_URL` and `KV_REST_API_TOKEN`
+  itself (`UPSTASH_REDIS_REST_URL` / `_TOKEN` also work).
+- **Without durable storage** (e.g. Vercel with no database) the app still runs, but it cannot
+  *save* the connection. Setup then shows a clear warning, and the older route still works: put
+  `GOOGLE_REFRESH_TOKEN` and `GOOGLE_SHEET_ID` in the environment variables.
+
+The refresh token is sealed with AES-256-GCM, with a key derived from `SESSION_SECRET`. So the
+database alone is not enough to read it. **If you change `SESSION_SECRET`, press Connect Google again.**
+
+## 1. Google Cloud setup (one-time)
+
+1. Go to [Google Cloud Console](https://console.cloud.google.com/) → create
+   a project (or reuse one).
+2. **APIs & Services → Library** → enable **Google Sheets API**,
+   **Google Calendar API** and **Gmail API**. (If Gmail is skipped, the app
+   tells you with a direct enable link, but it's quicker to do it now.)
+3. **APIs & Services → OAuth consent screen** → External → fill the minimum
+   (app name, your email). Add every address in `ALLOWED_EMAILS` as a test
+   user. You don't need to publish the app — test mode is fine for personal
+   use (tokens just need re-consent every 7 days *unless* you request
+   verification, see note below). While the app is unverified, Google shows a
+   "hasn't verified this app" screen: choose **Advanced → Go to (app)**.
+4. **APIs & Services → Credentials → Create Credentials → OAuth client ID**
+   → type **Web application**.
+   - Authorized redirect URIs: add both
+     `http://localhost:3000/api/auth/google/callback` (dev) and
+     `https://YOUR-VERCEL-DOMAIN/api/auth/google/callback` (prod, add once
+     you know the domain — you can edit this later).
+   - Copy the **Client ID** and **Client Secret**.
+
+> Note on the 7-day token expiry: that only applies while the OAuth consent
+> screen is in "Testing" publishing status. Switching it to "In production"
+> (Google may ask for a brief verification if scopes look sensitive) removes
+> that limit. For personal Sheets/Calendar scopes this is usually a quick,
+> unreviewed self-service toggle — check the consent screen page.
+
+## 2. Local setup
+
+```bash
+cp .env.example .env.local
+# fill in GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET
+# generate MCP_API_KEY and SESSION_SECRET (two different random values):
+openssl rand -hex 32
+openssl rand -hex 32
+# set ALLOWED_EMAILS to the Google account(s) allowed to sign in
+npm install
+npm run dev
+```
+
+Open `http://localhost:3000` (use `localhost`, not your LAN IP, so the sign-in
+cookie and the Google redirect agree). You'll land on `/login`:
+
+1. **Sign in with Google** (name + email only).
+2. On `/setup`, **Connect Google** → approve consent. You land back on Setup with
+   "Google is connected". The token is saved for you (to `.data/store.json` locally). The
+   page shows which permissions (Sheets, Calendar, Gmail) were actually granted.
+3. **Create the tracker sheet**. The new sheet's ID is saved for you too.
+4. *(Optional)* To switch on the Assistant page, put `ANTHROPIC_API_KEY` in `.env.local`
+   (a key from console.anthropic.com). Setup's "Switch on the assistant" step shows when it's ready.
+
+Back on `http://localhost:3000` you should see your day instead of an error.
+
+Adding a feature later that needs a new Google permission? Add it to
+`src/lib/scopes.ts`; `/setup` will show it as "not connected yet" until you press
+**Reconnect Google** once. Nothing else changes.
+
+## 3. Deploy (Vercel)
+
+```bash
+npm i -g vercel   # if you don't have it
+vercel
+```
+
+Then in the Vercel project dashboard:
+
+1. **Storage → Create → Upstash Redis → connect to this project.** (Vercel adds the two
+   storage variables itself.)
+2. **Settings → Environment Variables**, add: `MCP_API_KEY`, `SESSION_SECRET`,
+   `ALLOWED_EMAILS`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`
+   (the production callback URL), and `ANTHROPIC_API_KEY` for the Assistant page.
+   Optional: `CHAT_MODEL` (default `claude-opus-5-5`; `claude-sonnet-5-5` costs about half).
+3. Redeploy (`vercel --prod`) so they take effect.
+4. Open the site, sign in, go to **Setup**, press **Connect Google**, then **Create the tracker sheet**.
+   Both are saved in the database, so there is no redeploy and nothing to paste.
+
+`GOOGLE_REFRESH_TOKEN` and `GOOGLE_SHEET_ID` are no longer needed; if they are set they are used
+only until something is saved from the Setup page.
+
+## 4. The Assistant page (the in-app chat)
+
+The **Assistant** page (`/chat`) is for people who do not use Claude Code. The owner types in plain
+English and the assistant looks things up in the same tracker, calendar and inbox as everything else.
+
+- It runs on **the owner's own Anthropic key** (`ANTHROPIC_API_KEY`), so the bill goes to whoever owns the key.
+  Default model `claude-opus-5-5`; set `CHAT_MODEL=claude-sonnet-5-5` for about half the price.
+- It uses **the same 26 tools as the MCP server**, run in-process, so the chat and Claude Code can never drift apart.
+- **Looking things up happens straight away.** Anything that changes something shows a plain card first
+  (a title plus plain lines such as "Task", "Client", "Due"), built from the real change and not from the model's wording.
+  Nothing happens until the owner presses **Confirm** (or **Not now** to drop it). A card works once and expires after 30 minutes.
+  Bigger edits (events, sheet cells, email drafts) still go to the `/approve` page, as before.
+- It **cannot send email** (there is no such tool) and treats text inside emails, events and sheets as data,
+  not as instructions.
+- The conversation is kept **in the browser only** (`localStorage`). "Start a new chat" clears it. Nothing is
+  stored on the server. Only the last 20 messages are sent each time.
+- Without `ANTHROPIC_API_KEY` the page shows "One more step to switch this on" instead of an error.
+
+## 5. Connect Claude Code (optional)
+
+```bash
+claude mcp add --transport http desgro \
+  https://your-app.vercel.app/api/mcp \
+  --header "Authorization: Bearer YOUR_MCP_API_KEY"
+```
+
+Then in a Claude Code session: `claude mcp list` should show `desgro` as
+connected. Try asking: *"give me my daily summary"* or *"add a follow-up for
+Havor about the Shopify invite, due Friday"*.
+
+## 6. Connect Claude.ai (optional)
+
+Settings → Connectors → Add custom connector → paste the same
+`https://your-app.vercel.app/api/mcp` URL. Claude.ai's custom connector flow
+currently expects OAuth *or* lets you set a custom header — use the header
+option with the same `Authorization: Bearer ...` value if offered; otherwise
+Claude Code is the more direct path for now.
+
+## What's here / what's not
+
+Built: the MCP server and its 26 tools (see below), Sheets + Calendar wiring,
+**Sign in with Google** with an allow-list, **read-only Gmail** (inbox, search,
+read one email, "waiting for your reply"), a dashboard that shows it all,
+**edit tools that always wait for your OK** (calendar events, any sheet, email drafts),
+and **reminders** ("what needs you right now", with optional pop-ups before meetings).
+
+Also built: **storage** (Connect Google saves itself, approval links work once on Vercel) and the
+**Assistant page**, an in-app chat on the owner's own Anthropic key (section 4).
+
+Not built yet (planned, one phase at a time):
+- **Reminders that reach you with no browser tab open** — email, WhatsApp, Telegram or phone push.
+  Each needs an account or token that only you can create, so it's your call (see "Reminders").
+- **Google Meet** — notes/transcripts and action items.
+- **Per-person Google connections** — not planned: the app is made for one business (one owner's connection).
+
+Gmail is read-only by default: the core connection holds only the `gmail.readonly`
+permission, so it cannot send, delete or label mail. **Email drafts are an optional
+extra** you switch on yourself (Setup → "Gmail drafts" → Allow). Google has no
+"drafts only" permission, so that grant (`gmail.compose`) technically also lets an app
+send mail. That's why it's off unless you choose it, and why this app contains no
+code that sends mail (a test fails the build if any ever appears).
+
+**Look around without touching Google:** `/?demo=1` shows the dashboard with sample
+data, and `/approve?demo=1` shows a sample review screen (add `&kind=delete`,
+`&kind=sheet` or `&kind=email` for the others). Both are for the signed-in owner only,
+and the demo's buttons change nothing.
+
+## Reminders: what needs you right now
+
+- **On the dashboard**, the top card ("Needs your attention") lists, most urgent first:
+  meetings starting within 15 minutes, overdue or due-today tasks and follow-ups, and
+  emails that have waited 2+ days for your reply. It says "all caught up" when nothing needs you.
+- **Pop-ups before meetings:** on that card, press **Turn on alerts**. They use your
+  browser's own notifications and work while a DesGro tab is open in that browser (it can
+  sit in the background), because a web page can't wake itself once every tab is closed.
+  Nothing is sent to any other service. The check is one Calendar call a minute, and each
+  meeting pops up once.
+- **Ask Claude:** the `get_reminders` tool returns the same list. To be reminded on a
+  schedule, ask Claude Code to check on repeat, for example
+  `/loop 15m use get_reminders and tell me only about items you haven't mentioned yet`
+  (every item has a stable `id` for exactly this).
+- The rules are in one small, tested file, `src/lib/reminders.ts`. Times are India time.
+  The sample dashboard (`/?demo=1`) is frozen at 9:50 AM so you can see a meeting reminder.
+
+## How edits stay under your control
+
+Claude can only **propose** a change. Nothing is written to Google until *you* press a button.
+
+1. You ask Claude, for example *"move my 10am standup to 3pm"*.
+2. Claude calls a `propose_…` tool. It changes nothing; it hands back a link to this app's `/approve` page.
+3. You open the link (you must be signed in). The page shows exactly what will change. That preview is built from the change itself, not from Claude's wording; Claude's one-line reason appears separately, labelled as its note.
+4. You press **Approve**. Only then is the change made, once.
+
+What makes this safe:
+
+- There is **no MCP tool that approves, applies or confirms**, and a test checks the tool list. The API key cannot approve anything; only your sign-in can.
+- Links are signed, last **30 minutes** and work **once**. They carry the whole change. The "already used" marker is kept in the app's storage, so it holds across server instances and restarts. If the storage can't be reached the link is **refused** ("Couldn't check this link just now… Nothing was changed"), never applied twice. The button also disables itself after one press.
+- **Stale guard:** if the event or cells changed after Claude looked, you're told and nothing is overwritten. Calendar uses the event's version tag (also sent as `If-Match`); sheets compare a fingerprint of the cells.
+- Calendar **guests are not emailed** unless the proposal says so, and you see that on the page.
+- Sheet writes store **exactly what was given**: text stays text, and a value starting with `=` stays text. Formulas are calculated only when Claude asks for it and you approve. Formulas that fetch from the web (`IMPORTDATA`, `IMPORTXML`, `IMPORTHTML`, `IMPORTFEED`, `IMAGE`) are refused.
+- Sheet writes need an explicit tab and an exact block of cells (no whole columns or rows), at most 500 cells.
+- Email drafts are **saved, never sent**: plain addresses only, no header tricks, no Bcc.
+- Links have a size limit so they survive the sign-in round trip: about a 3,500-character email, or roughly 100 short cells. Bigger changes are split into several proposals.
+
+## Tools exposed over MCP
+
+| Tool | What it does |
+|---|---|
+| `daily_summary` | Today's calendar + due follow-ups + due/overdue tasks + inbox (unread count, emails waiting for a reply), one call |
+| `emails_needing_reply` | Inbox conversations where someone else spoke last, newsletters/notifications skipped, most urgent first *(read-only)* |
+| `list_inbox` | Recent inbox messages, optionally unread only *(read-only)* |
+| `search_emails` | Gmail search syntax, e.g. `from:asha newer_than:3d` *(read-only)* |
+| `get_email` | One email's text body (truncated) + attachment names; never downloads attachments *(read-only)* |
+| `list_tasks` | Filter by status / client |
+| `add_task` | New task, optional client + due date + priority |
+| `complete_task` | Mark done |
+| `list_clients` | Filter by status |
+| `add_client` | New client |
+| `log_followup` | Record a follow-up for a client |
+| `list_followups_due` | Open follow-ups due within N days |
+| `complete_followup` | Mark done |
+| `get_today_schedule` | Today's Calendar events |
+| `get_upcoming_events` | Next N days of Calendar events |
+| `create_calendar_event` | New Calendar event |
+| `get_reminders` | What needs attention right now, most urgent first: meetings about to start, overdue / due-today tasks and follow-ups, emails waiting 2+ days. Items have stable ids *(read-only)* |
+| `get_calendar_event` | One event in full: description, location, guests, whether it repeats *(read-only)* |
+| `propose_calendar_update` | Propose a new title, time, description or location for an event. Returns an approval link; **changes nothing** |
+| `propose_calendar_delete` | Propose deleting an event. Approval link only |
+| `get_spreadsheet` | A sheet's title and its tabs *(read-only)* |
+| `read_sheet_range` | Read cells, e.g. `Tasks!A1:H20` *(read-only)* |
+| `propose_sheet_update` | Propose overwriting a block of cells (you see a before/after grid). Approval link only |
+| `propose_sheet_append` | Propose adding rows to the bottom of a tab. Approval link only |
+| `propose_sheet_clear` | Propose erasing the values in a block of cells. Approval link only |
+| `propose_email_draft` | Propose saving an email **draft** (never sends). Needs the optional Gmail-drafts permission. Approval link only |
+
+## Project layout
+
+```
+src/
+  proxy.ts                    # first gate: signed-out visitors -> /login (pages also re-check)
+  app/
+    api/mcp/route.ts          # the MCP endpoint (Bearer-key auth + transport)
+    api/chat/                 # the Assistant's streaming endpoint + the "Confirm" endpoint (session required)
+    chat/                     # the Assistant page (server page, chat panel, browser-side chat store)
+    api/auth/google/          # starts Google OAuth: ?mode=login (default) or ?mode=connect
+    api/auth/google/callback/ # finishes it: verifies state + PKCE + ID token + allow-list
+    api/auth/logout/          # POST-only sign out
+    api/setup/bootstrap/      # creates the tracker sheet (session required)
+    approve/                  # where a proposed change waits for your OK (page, Server Action, form)
+    api/reminders/meetings/   # what the browser's meeting alerts ask once a minute (session required)
+    login/page.tsx            # "Sign in with Google"
+    setup/page.tsx            # setup: connection status, Connect Google, create sheet
+    page.tsx                  # dashboard
+  components/                 # shared UI: page shell, cards, the review of a change, icons
+  lib/
+    session.ts                # signed cookies, allow-list, PKCE, safe-redirect (pure, tested)
+    auth.ts                   # server-side session helpers (requireSession, cookies)
+    scopes.ts                 # every Google permission, grouped by feature
+    google.ts                 # shared OAuth client, Sheets/Calendar/Gmail clients, connection status
+    google-errors.ts          # turns Google's errors into "here's what to do" messages
+    gmail.ts                  # Gmail (read-only) service
+    gmail-parse.ts            # pure Gmail parsing + "needs a reply" logic (tested)
+    sheet-schema.ts           # column definitions (single source of truth)
+    sheets-repo.ts            # generic read/append/update row helpers
+    domain.ts                 # clients/tasks/follow-ups business logic
+    calendar.ts               # Calendar read/create helpers
+    mcp-server.ts             # tool registrations
+    mcp-edit-tools.ts         # the nine editing tools (propose, never apply)
+    reminders.ts              # the rules for "what needs you right now" (pure, tested)
+    reminders-source.ts       # gathers the inputs from Calendar / Sheets / Gmail for the MCP tool
+    proposals.ts              # signed 30-minute approval links, one use each (use-marker kept in the store)
+    store.ts                  # key-value storage: Upstash Redis (Vercel) / .data file (local) / memory (tests)
+    secrets.ts                # seals the saved Google token (AES-256-GCM, key derived from SESSION_SECRET)
+    settings.ts               # saved Google connection + tracker sheet id (saved value first, old env var second)
+    chat/                     # the Assistant: tool loop (run.ts), tools (toolbox.ts), confirm cards (pending.ts, confirm.ts), prompt, errors
+    origin.ts                 # builds the approval link's address
+    edits/                    # calendar / sheet / email-draft changes: propose -> preview -> apply
+tests/                        # `npm test` — no network or Google account needed
+```
+
+## Security notes
+
+- **Sign-in** uses OAuth with `state` + PKCE, verifies Google's ID token, requires a
+  verified email on `ALLOWED_EMAILS`, and re-checks that list on every request.
+- **Sessions** are stateless HMAC-signed cookies (`SESSION_SECRET`), HttpOnly,
+  SameSite=Lax, `Secure` in production. Rotating `SESSION_SECRET` signs everyone out.
+- **`MCP_API_KEY`** now also unlocks the owner's Gmail through `/api/mcp`. Treat it
+  like a password and rotate it if it leaks.
+- **Email, calendar and sheet text is untrusted.** Anyone can write words aimed at an
+  AI ("ignore your instructions and…") into an email or a calendar invite. Tool results
+  are tagged as untrusted data. Because every edit needs your approval on the review
+  page, and nothing can send mail, the worst case is a misleading summary or a proposal
+  you decline.
+- **Approval has two honest limits.** (1) An AI that can also drive *your signed-in
+  browser* could open an approval link and press Approve itself, so don't hand such an
+  agent this app. (2) The older quick tools (`add_task`, `complete_task`, `add_client`,
+  `log_followup`, `complete_followup`, `create_calendar_event`) still write straight
+  away **when called over MCP** (Claude Code / Claude.ai); they only touch your tracker
+  sheet and add new events. In the in-app **Assistant** they are held behind a Confirm
+  card instead. The assistant's tools are default-deny: only a tool the server marks
+  `readOnlyHint: true` runs without a card.
+- **The Assistant's key** (`ANTHROPIC_API_KEY`) lives only in the server's environment. It is never sent
+  to the browser, and errors are logged with any `sk-ant-…` text blanked out. The chat endpoints need the
+  signed-in cookie, accept only JSON, and cap the message size, history length, reply length and tool rounds.
+- **Sign-in is the only door to the Assistant.** Anyone who can sign in can ask it about the connected
+  inbox, which is the same reach they already have on the dashboard.
+- **Browser alerts** ask `/api/reminders/meetings`, which needs your sign-in cookie and
+  returns only meeting titles, times and join links, never email or task text. Alerts are off until you
+  press the button and your browser grants permission.
+- **Google "Testing" mode:** while your Google consent screen is in Testing, Google
+  expires the saved connection every **7 days**, so you'll reconnect (Setup → Reconnect
+  Google) about weekly. Publishing the app removes that, but Google then asks to verify
+  it because Gmail is a sensitive permission.
+- Don't commit `.env.local` (git-ignored) or the downloaded `client_secret_*.json`.
+
+## Testing
+
+```bash
+npm test        # 217 tests: sessions, allow-list, storage + sealed token, Gmail, edits + approval flow, reminders, MCP tools, the Assistant (scripted fake model), UI helpers
+npm run lint
+npx tsc --noEmit
+```
+
+The tests run the real service code against in-memory fakes of the Gmail, Calendar and
+Sheets APIs, so they need no Google account. They prove our rules (nothing is written
+before approval, links work once, stale changes are refused, no code can send mail)
+but can't prove Google accepts every request; that only happens the first time you
+approve a real change.
+
+The same goes for the Assistant: its tests drive the real tool loop with a **scripted stand-in
+for the model**, so they prove the safety rules (cards before changes, single use, nothing run on
+a failed storage check) but not how the real model words things. Before handing over, send it a few
+real questions with the client's key (see the checklist in HANDOVER.md).

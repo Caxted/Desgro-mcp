@@ -1,0 +1,461 @@
+import Link from "next/link";
+import { Suspense } from "react";
+import { Shell } from "@/components/shell";
+import { Card, DashboardSkeleton, Empty, LinkButton, Pill, ProblemCallout, SectionProblem, type Tone } from "@/components/ui";
+import { AlertsToggle } from "@/components/meeting-alerts";
+import { Icon } from "@/components/icons";
+import { requireSession } from "@/lib/auth";
+import { todayIST } from "@/lib/dates";
+import { demoNow } from "@/lib/demo-data";
+import type { RowWithClient } from "@/lib/domain";
+import {
+  loadEvents,
+  loadFollowups,
+  loadInbox,
+  loadStatus,
+  loadTasks,
+  trackerConfigured,
+} from "@/lib/dashboard-data";
+import {
+  count,
+  duration,
+  eventPhases,
+  firstName,
+  greeting,
+  initials,
+  isOverdue,
+  longDate,
+  shortDate,
+  startTime,
+  waiting,
+} from "@/lib/format";
+import { problemFrom, problemFromStatus, TRACKER_PROBLEM } from "@/lib/problems";
+import { buildReminders, type Reminder } from "@/lib/reminders";
+
+export const dynamic = "force-dynamic";
+
+/** How many rows each list shows. The rest is one question to Claude away. */
+const MAX_ROWS = 8;
+
+export default async function Home({
+  searchParams,
+}: {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+}) {
+  const session = await requireSession("/");
+  const demo = (await searchParams).demo === "1";
+
+  return (
+    <Shell name={session.name} active="today" demo={demo}>
+      <div className="hero">
+        <h1>
+          {greeting()}, {firstName(session.name)}
+        </h1>
+        <p className="sub">
+          {longDate()}
+          <Suspense fallback={null}>
+            <Summary demo={demo} />
+          </Suspense>
+        </p>
+      </div>
+
+      <Suspense fallback={<DashboardSkeleton />}>
+        <DashboardBody demo={demo} />
+      </Suspense>
+    </Shell>
+  );
+}
+
+// ---------- the one-line summary under the greeting ----------
+
+async function Summary({ demo }: { demo: boolean }) {
+  const status = await loadStatus(demo);
+  if (status.state !== "connected") return null;
+
+  const withTracker = demo || (await trackerConfigured());
+  const [events, inbox, tasks, followups] = await Promise.all([
+    loadEvents(demo),
+    loadInbox(demo),
+    withTracker ? loadTasks(demo) : null,
+    withTracker ? loadFollowups(demo) : null,
+  ]);
+
+  const parts: string[] = [];
+  if (events.ok) parts.push(events.data.length === 0 ? "Nothing on your calendar" : `${count(events.data.length, "event")} today`);
+  if (inbox.ok && inbox.data.reply.items.length > 0) {
+    parts.push(`${count(inbox.data.reply.items.length, "email")} to reply to`);
+  }
+  if (tasks?.ok && tasks.data.length > 0) parts.push(`${count(tasks.data.length, "open task")}`);
+  if (followups?.ok && followups.data.length > 0) parts.push(`${count(followups.data.length, "follow-up")} due`);
+
+  return parts.length > 0 ? <> · {parts.join(" · ")}</> : null;
+}
+
+// ---------- everything below the greeting ----------
+
+async function DashboardBody({ demo }: { demo: boolean }) {
+  const status = await loadStatus(demo);
+
+  // Nothing else can work until Google is linked, so that is the only thing on the page.
+  if (status.state !== "connected") return <ProblemCallout problem={problemFromStatus(status)} />;
+
+  return (
+    <>
+      <RemindersCard demo={demo} />
+      <ScheduleCard demo={demo} />
+      <InboxCard demo={demo} />
+      <TrackerCards demo={demo} />
+      <AskCard />
+    </>
+  );
+}
+
+// ---------- what needs you right now ----------
+
+/** How many reminders the card shows. The rest is one question to Claude away. */
+const REMINDER_ROWS = 5;
+
+/** The same colours the lists below use: red for overdue, amber for "today" and "soon", green for "on now". */
+function reminderTone(r: Reminder): Tone | undefined {
+  switch (r.kind) {
+    case "task_overdue":
+    case "followup_overdue":
+      return "bad";
+    case "meeting_soon":
+    case "task_due_today":
+    case "followup_due":
+      return "warn";
+    case "meeting_now":
+      return "ok";
+    default:
+      return r.urgency === "medium" ? "warn" : undefined;
+  }
+}
+
+async function RemindersCard({ demo }: { demo: boolean }) {
+  const withTracker = demo || (await trackerConfigured());
+  const [events, inbox, tasks, followups] = await Promise.all([
+    loadEvents(demo),
+    loadInbox(demo),
+    withTracker ? loadTasks(demo) : null,
+    withTracker ? loadFollowups(demo) : null,
+  ]);
+
+  const reminders = buildReminders(
+    {
+      now: demo ? demoNow() : undefined,
+      events: events.ok ? events.data : [],
+      tasks: tasks?.ok ? tasks.data : [],
+      followups: followups?.ok ? followups.data : [],
+      waiting: inbox.ok ? inbox.data.reply.items : [],
+    },
+    { limit: 50 }
+  );
+  const shown = reminders.slice(0, REMINDER_ROWS);
+  const couldntCheck = [events, inbox, tasks, followups].some((r) => r && !r.ok);
+
+  return (
+    <Card
+      title="Needs your attention"
+      icon="bell"
+      count={reminders.length || undefined}
+      aside={
+        reminders.length > shown.length ? (
+          <span className="hide-sm">Top {shown.length} · ask the assistant for the rest</span>
+        ) : undefined
+      }
+    >
+      {shown.length === 0 ? (
+        <Empty>
+          {couldntCheck
+            ? "Nothing urgent in what could be checked. The cards below say what's missing."
+            : "You're all caught up. Nothing needs you right now."}
+        </Empty>
+      ) : (
+        <ul className="rows">
+          {shown.map((r) => (
+            <li className="row" key={r.id}>
+              <div className="row-main">
+                <p className="row-title">{r.title}</p>
+                <p className="row-meta">{r.detail}</p>
+              </div>
+              <div className="row-aside">
+                <Pill tone={reminderTone(r)} dot={r.kind === "meeting_now"}>{r.label}</Pill>
+                {r.href && (
+                  <LinkButton href={r.href} variant="secondary" small external>
+                    {r.actionLabel ?? "Open"}
+                  </LinkButton>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      <AlertsToggle />
+    </Card>
+  );
+}
+
+async function ScheduleCard({ demo }: { demo: boolean }) {
+  const events = await loadEvents(demo);
+  if (!events.ok) {
+    return <SectionProblem title="Today's schedule" icon="calendar" problem={problemFrom(events.error, "calendar")} />;
+  }
+
+  const list = events.data;
+  const phases = eventPhases(list, demo ? demoNow() : undefined);
+
+  return (
+    <Card title="Today's schedule" icon="calendar" count={list.length || undefined}>
+      {list.length === 0 ? (
+        <Empty>Nothing is scheduled today. A clear day.</Empty>
+      ) : (
+        <ul className="rows">
+          {list.map((e, i) => {
+            const meta = [e.location, e.guests > 0 ? count(e.guests, "guest") : ""].filter(Boolean).join(" · ");
+            return (
+              <li className="row" key={e.id || i}>
+                <span className="row-time">
+                  <span className="row-time-main">{startTime(e.start)}</span>
+                  {duration(e.start, e.end) && <span>{duration(e.start, e.end)}</span>}
+                </span>
+                <div className="row-main">
+                  <p className="row-title">
+                    {e.title}
+                    {phases[i] === "now" && (
+                      <span className="inline-pill">
+                        <Pill tone="ok" dot>
+                          Now
+                        </Pill>
+                      </span>
+                    )}
+                    {phases[i] === "next" && (
+                      <span className="inline-pill">
+                        <Pill tone="info">Next</Pill>
+                      </span>
+                    )}
+                  </p>
+                  {meta && <p className="row-meta">{meta}</p>}
+                </div>
+                {e.meet_link && (
+                  <div className="row-aside">
+                    <LinkButton href={e.meet_link} variant="secondary" small external>
+                      <Icon name="video" size={15} />
+                      Join
+                    </LinkButton>
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+async function InboxCard({ demo }: { demo: boolean }) {
+  const inbox = await loadInbox(demo);
+  if (!inbox.ok) {
+    return <SectionProblem title="Needs your reply" icon="mail" problem={problemFrom(inbox.error, "inbox")} />;
+  }
+
+  const { counts, reply } = inbox.data;
+  const items = reply.items;
+
+  return (
+    <Card
+      title="Needs your reply"
+      icon="mail"
+      count={items.length || undefined}
+      aside={
+        <>
+          {counts.unread_threads.toLocaleString("en-IN")} unread<span className="hide-sm"> in your inbox</span>
+        </>
+      }
+      foot={`Checked ${count(reply.threads_scanned, "recent conversation")} from the last ${reply.window_days} days. Newsletters and automatic emails are skipped.`}
+    >
+      {items.length === 0 ? (
+        <Empty>You&apos;re all caught up. Nothing looks like it&apos;s waiting on you.</Empty>
+      ) : (
+        <ul className="rows">
+          {items.map((m) => {
+            const who = m.from.name || m.from.email || "Unknown sender";
+            return (
+              <li className="row row-link" key={m.thread_id}>
+                <span className="avatar-sm" aria-hidden="true">
+                  {initials(who)}
+                </span>
+                <div className="row-main">
+                  <p className="row-title clamp1">
+                    {m.link ? (
+                      <a className="stretch" href={m.link} target="_blank" rel="noreferrer">
+                        {who}
+                      </a>
+                    ) : (
+                      who
+                    )}
+                  </p>
+                  <p className="row-meta clamp1">
+                    {m.subject}
+                    {m.snippet ? ` — ${m.snippet}` : ""}
+                  </p>
+                </div>
+                <div className="row-aside">
+                  <Pill tone={m.waiting_days >= 3 ? "warn" : undefined}>
+                    {m.waiting_days <= 0 ? "Today" : `Waiting ${waiting(m.waiting_days)}`}
+                  </Pill>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+// ---------- tasks and follow-ups (the Google Sheet) ----------
+
+const PRIORITY_ORDER: Record<string, number> = { high: 0, medium: 1, low: 2 };
+
+/** Soonest first (no date last), then high priority first. */
+function soonestFirst(a: RowWithClient, b: RowWithClient): number {
+  const da = a.due_date || "9999-99-99";
+  const db = b.due_date || "9999-99-99";
+  if (da !== db) return da < db ? -1 : 1;
+  return (PRIORITY_ORDER[a.priority ?? "medium"] ?? 1) - (PRIORITY_ORDER[b.priority ?? "medium"] ?? 1);
+}
+
+function DueTag({ due }: { due: string }) {
+  if (!due) return null;
+  const today = todayIST();
+  if (isOverdue(due, today)) return <Pill tone="bad">Overdue</Pill>;
+  if (due === today) return <Pill tone="warn">Today</Pill>;
+  return <Pill>{shortDate(due)}</Pill>;
+}
+
+async function TrackerCards({ demo }: { demo: boolean }) {
+  if (!demo && !(await trackerConfigured())) return <ProblemCallout problem={TRACKER_PROBLEM} />;
+
+  const [followups, tasks] = await Promise.all([loadFollowups(demo), loadTasks(demo)]);
+
+  // One broken sheet would otherwise show the same problem twice.
+  if (!followups.ok && !tasks.ok) {
+    return <SectionProblem title="Your tracker" icon="sheet" problem={problemFrom(tasks.error, "tracker")} />;
+  }
+
+  return (
+    <>
+      {followups.ok ? (
+        <FollowupsCard rows={followups.data} />
+      ) : (
+        <SectionProblem title="Follow-ups due" icon="bell" problem={problemFrom(followups.error, "tracker")} />
+      )}
+      {tasks.ok ? (
+        <TasksCard rows={tasks.data} />
+      ) : (
+        <SectionProblem title="Open tasks" icon="list" problem={problemFrom(tasks.error, "tracker")} />
+      )}
+    </>
+  );
+}
+
+function FollowupsCard({ rows }: { rows: RowWithClient[] }) {
+  const sorted = [...rows].sort(soonestFirst);
+  const shown = sorted.slice(0, MAX_ROWS);
+  return (
+    <Card
+      title="Follow-ups due"
+      icon="bell"
+      count={rows.length || undefined}
+      foot={rows.length > shown.length ? `Showing ${shown.length} of ${rows.length}. Ask the assistant for the rest.` : undefined}
+    >
+      {shown.length === 0 ? (
+        <Empty>No follow-ups are due. Nice.</Empty>
+      ) : (
+        <ul className="rows">
+          {shown.map((f) => (
+            <li className="row" key={f.id}>
+              <div className="row-main">
+                <p className="row-title">{f.note}</p>
+                {f.client_name && <p className="row-meta">{f.client_name}</p>}
+              </div>
+              <div className="row-aside">
+                <DueTag due={f.due_date} />
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+function TasksCard({ rows }: { rows: RowWithClient[] }) {
+  const sorted = [...rows].sort(soonestFirst);
+  const shown = sorted.slice(0, MAX_ROWS);
+  return (
+    <Card
+      title="Open tasks"
+      icon="list"
+      count={rows.length || undefined}
+      foot={rows.length > shown.length ? `Showing ${shown.length} of ${rows.length}. Ask the assistant for the rest.` : undefined}
+    >
+      {shown.length === 0 ? (
+        <Empty>Nothing on your list.</Empty>
+      ) : (
+        <ul className="rows">
+          {shown.map((t) => {
+            const meta = [t.client_name, t.priority === "high" ? "High priority" : ""].filter(Boolean).join(" · ");
+            return (
+              <li className="row" key={t.id}>
+                <div className="row-main">
+                  <p className="row-title">{t.title}</p>
+                  {meta && <p className="row-meta">{meta}</p>}
+                </div>
+                <div className="row-aside">
+                  <DueTag due={t.due_date} />
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+// ---------- hints ----------
+
+const ASK_IDEAS = [
+  "What's on my calendar this week?",
+  "Which emails need a reply?",
+  "Move my 3 pm meeting to tomorrow",
+  "Add a task: send the quote",
+];
+
+function AskCard() {
+  return (
+    <Card
+      title="Ask your assistant"
+      icon="sparkle"
+      foot={
+        <>
+          Anything that changes something waits for your OK first.{" "}
+          <Link className="link" href="/chat">
+            Open the assistant
+          </Link>
+        </>
+      }
+    >
+      <ul className="prompts">
+        {ASK_IDEAS.map((idea) => (
+          <li key={idea}>
+            <Link href={`/chat?q=${encodeURIComponent(idea)}`}>{idea}</Link>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}

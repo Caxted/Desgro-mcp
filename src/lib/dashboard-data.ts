@@ -1,0 +1,47 @@
+/**
+ * What the dashboard shows, loaded once per page view. React's cache() means the greeting line, the
+ * cards and the "summary" sentence can all ask for the same thing without calling Google twice.
+ * Each loader never throws: it returns { ok: false, error } so one broken service can't hide the others.
+ */
+import { cache } from "react";
+import { getEventsForToday } from "@/lib/calendar";
+import { listFollowupsDue, listTasks } from "@/lib/domain";
+import { emailsNeedingReply, getInboxCounts } from "@/lib/gmail";
+import { getConnectionStatus, type ConnectionStatus } from "@/lib/google";
+import { DEMO_STATUS, demoEvents, demoFollowups, demoInbox, demoTasks } from "@/lib/demo-data";
+
+export type Loaded<T> = { ok: true; data: T } | { ok: false; error: unknown };
+
+async function settle<T>(work: () => Promise<T>): Promise<Loaded<T>> {
+  try {
+    return { ok: true, data: await work() };
+  } catch (error) {
+    return { ok: false, error };
+  }
+}
+
+export { trackerConfigured } from "@/lib/settings";
+
+export const loadStatus = cache(
+  async (demo: boolean): Promise<ConnectionStatus> => (demo ? DEMO_STATUS : getConnectionStatus())
+);
+
+export const loadEvents = cache((demo: boolean) =>
+  settle(async () => (demo ? demoEvents() : await getEventsForToday()))
+);
+
+export const loadInbox = cache((demo: boolean) =>
+  settle(async () => {
+    if (demo) return demoInbox();
+    const [counts, reply] = await Promise.all([getInboxCounts(), emailsNeedingReply({ days: 7, max: 8 })]);
+    return { counts, reply };
+  })
+);
+
+export const loadFollowups = cache((demo: boolean) =>
+  settle(async () => (demo ? demoFollowups() : await listFollowupsDue(1)))
+);
+
+export const loadTasks = cache((demo: boolean) =>
+  settle(async () => (demo ? demoTasks() : await listTasks({ status: "todo" })))
+);
