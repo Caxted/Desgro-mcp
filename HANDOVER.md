@@ -74,6 +74,14 @@ Then **Settings → Environment Variables**:
 | `CHAT_MODEL` | *(optional)* | Default `claude-opus-5-5`. `claude-sonnet-5-5` costs about half and is fine for everyday questions |
 | `GOOGLE_CALENDAR_ID` | *(optional)* | Default `primary` |
 
+**Making the two random values** (`SESSION_SECRET` and `MCP_API_KEY`, run it twice, they must differ). Works on any computer that has Node:
+
+```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
+
+(`openssl rand -hex 32` does the same if you have openssl.) Paste each straight into Vercel; don't save them in a chat or a file.
+
 **Do not set** `GOOGLE_REFRESH_TOKEN` or `GOOGLE_SHEET_ID`. The Setup page saves both for the client.
 
 Then **redeploy** so the settings take effect.
@@ -96,7 +104,9 @@ Then **redeploy** so the settings take effect.
 
 ## F. Try it for real before you leave (about 20 minutes)
 
-Until now the editing and chat features were only tested against **fake** Google and a **scripted stand-in for the model**. This is the first time they meet the real thing. Use harmless test data and delete it afterwards.
+**Already checked for real (on the developer's own Google account, 2026-12-15):** "Create the tracker sheet" made and saved a sheet; one task added through the Confirm step landed in it exactly once, and pressing the same Confirm again was refused; the production build served every page and the MCP endpoint correctly.
+
+**Still first contact on the client's accounts** (so far only tested against fake Google and a **scripted stand-in for the model**): the real Anthropic answers, the Approve page changing a real event or cell, Connect Google through the browser on the live domain, and Vercel + Upstash. Use harmless test data and delete it afterwards.
 
 - [ ] **Assistant → "What's on my calendar today?"** It answers with no confirmation card.
 - [ ] **"Add a task: handover test, due Friday."** A **Confirm** card appears with the task shown in plain words. Press **Not now**; nothing is added. Ask again, press **Confirm**; the task appears in the Tasks tab of the sheet. Press Confirm on the same card again: refused.
@@ -147,6 +157,6 @@ Until now the editing and chat features were only tested against **fake** Google
 ## Known limits (be honest with the client)
 
 - **One owner.** Everyone in `ALLOWED_EMAILS` shares the one Google connection and can see that inbox.
-- **Not yet run on a live Vercel + Upstash site, with a real Anthropic key, or with a real write to Google.** Those were tested with stand-ins only; section F is where they get checked for real.
+- **Not yet run on a live Vercel + Upstash site, or with a real Anthropic key.** Those were tested with stand-ins only. Real writes to Google have been tried once (adding a task, see section F); the Approve page's edits to a real event or cell have not. Section F is where they get checked.
 - The assistant is a language model: it can misread an email or sound sure when it is wrong. That is why every change needs a Confirm or an Approve.
 - Reminders reach them only in an open browser tab. Email / WhatsApp / push reminders are not built.
