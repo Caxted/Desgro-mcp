@@ -85,8 +85,7 @@ database alone is not enough to read it. **If you change `SESSION_SECRET`, press
 ```bash
 cp .env.example .env.local
 # fill in GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET
-# generate MCP_API_KEY and SESSION_SECRET (two different random values):
-openssl rand -hex 32
+# generate SESSION_SECRET (any random value):
 openssl rand -hex 32
 # set ALLOWED_EMAILS to the Google account(s) allowed to sign in
 npm install
@@ -121,7 +120,7 @@ Then in the Vercel project dashboard:
 
 1. **Storage → Create → Upstash Redis → connect to this project.** (Vercel adds the two
    storage variables itself.)
-2. **Settings → Environment Variables**, add: `MCP_API_KEY`, `SESSION_SECRET`,
+2. **Settings → Environment Variables**, add: `SESSION_SECRET`,
    `ALLOWED_EMAILS`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`
    (the production callback URL). The Assistant's Anthropic key is **not** set here: the owner pastes it into
    Setup (step 3) once the site is live.
@@ -157,23 +156,42 @@ English and the assistant looks things up in the same tracker, calendar and inbo
 
 ## 5. Connect Claude Code (optional)
 
+The owner makes their own connection key, in the app, no developer needed:
+
+1. Sign in, open **Setup**, find **Connect other AI apps**, press **Create my connection key**.
+2. The key (starts with `dgmcp_`) is shown **once**, together with a ready-made command that already
+   contains this site's address and the key. Copy the command and paste it in a terminal:
+
 ```bash
-claude mcp add --transport http desgro \
+claude mcp add --transport http --scope user desgro \
   https://your-app.vercel.app/api/mcp \
-  --header "Authorization: Bearer YOUR_MCP_API_KEY"
+  --header "Authorization: Bearer dgmcp_..."
 ```
 
+`--scope user` makes it available in every folder, not just the one it was typed in.
 Then in a Claude Code session: `claude mcp list` should show `desgro` as
 connected. Try asking: *"give me my daily summary"* or *"add a follow-up for
 Havor about the Shopify invite, due Friday"*.
 
+How the key behaves:
+
+- It is stored **only as a fingerprint** (an HMAC made with `SESSION_SECRET`). Nobody can read it back,
+  so if it is lost the answer is **Make a new key**: the old one stops working at once, in every app using it.
+- **Remove key** switches connecting other apps off. While there is no key, `/api/mcp` answers
+  "Connecting other apps isn't switched on" (HTTP 503); with a wrong key it answers 401.
+- Changing `SESSION_SECRET` also invalidates a saved key (the fingerprint can no longer be checked): make a new one.
+- The old `MCP_API_KEY` environment variable still works as a fallback **until** a key is made in Setup; after
+  that only the Setup key works. New deployments leave it out.
+- Quick writes made through MCP tools (for example `add_task`) skip the Confirm card, because
+  there is no chat to show it in. Edits to events, sheets and drafts still wait for approval on the review page.
+
 ## 6. Connect Claude.ai (optional)
 
-Settings → Connectors → Add custom connector → paste the same
+Not verified. Settings → Connectors → Add custom connector → paste the same
 `https://your-app.vercel.app/api/mcp` URL. Claude.ai's custom connector flow
-currently expects OAuth *or* lets you set a custom header — use the header
-option with the same `Authorization: Bearer ...` value if offered; otherwise
-Claude Code is the more direct path for now.
+currently expects OAuth *or* lets you set a custom header; if it offers the header,
+use `Authorization: Bearer dgmcp_...` with the key from Setup. If it only offers OAuth
+sign-in, it can't connect to this server yet. Claude Code is the supported path for now.
 
 ## What's here / what's not
 
@@ -324,6 +342,8 @@ src/
     api/auth/google/callback/ # finishes it: verifies state + PKCE + ID token + allow-list
     api/auth/logout/          # POST-only sign out
     api/setup/bootstrap/      # creates the tracker sheet (session required)
+    api/setup/anthropic-key/  # saves / removes the Assistant's Anthropic key (session required, checked with Anthropic first)
+    api/setup/mcp-key/        # makes / removes the connection key other AI apps use (session required)
     api/reminders/meetings/   # what the browser's meeting alerts ask once a minute (session required)
     login/page.tsx            # "Sign in with Google"
     manifest.ts               # the "install as an app" file (name, colours, icons)
@@ -354,7 +374,7 @@ src/
     proposals.ts              # signed 30-minute approval links, one use each (use-marker kept in the store)
     store.ts                  # key-value storage: Upstash Redis (Vercel) / .data file (local) / memory (tests)
     secrets.ts                # seals the saved Google token (AES-256-GCM, key derived from SESSION_SECRET)
-    settings.ts               # saved Google connection + tracker sheet id (saved value first, old env var second)
+    settings.ts               # saved Google connection, tracker sheet id, Anthropic key, connection-key fingerprint (saved value first, old env var second)
     chat/                     # the Assistant: tool loop (run.ts), tools (toolbox.ts), confirm cards (pending.ts, confirm.ts), prompt, errors
     origin.ts                 # builds the approval link's address
     edits/                    # calendar / sheet / email-draft changes: propose -> preview -> apply
@@ -367,8 +387,10 @@ tests/                        # `npm test` — no network or Google account need
   verified email on `ALLOWED_EMAILS`, and re-checks that list on every request.
 - **Sessions** are stateless HMAC-signed cookies (`SESSION_SECRET`), HttpOnly,
   SameSite=Lax, `Secure` in production. Rotating `SESSION_SECRET` signs everyone out.
-- **`MCP_API_KEY`** now also unlocks the owner's Gmail through `/api/mcp`. Treat it
-  like a password and rotate it if it leaks.
+- **The connection key** (made in Setup → Connect other AI apps) also unlocks the owner's Gmail and
+  calendar through `/api/mcp`. Treat it like a password. It is shown once and stored only as an HMAC
+  fingerprint, compared in constant time; making a new key kills the old one immediately, and
+  Setup (signed-in owner, JSON requests only) is the only place to make or remove it.
 - **Email, calendar and sheet text is untrusted.** Anyone can write words aimed at an
   AI ("ignore your instructions and…") into an email or a calendar invite. Tool results
   are tagged as untrusted data. Because every edit needs your approval on the review
@@ -401,7 +423,7 @@ tests/                        # `npm test` — no network or Google account need
 ## Testing
 
 ```bash
-npm test        # 245 tests: sessions, allow-list, storage + sealed tokens and keys, Gmail, edits + approval flow, reminders, MCP tools, the Assistant (scripted fake model), UI helpers
+npm test        # 255 tests: sessions, allow-list, storage + sealed tokens and keys, Gmail, edits + approval flow, reminders, MCP tools, the Assistant (scripted fake model), UI helpers
 npm run lint
 npx tsc --noEmit
 ```

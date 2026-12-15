@@ -2212,3 +2212,22 @@ details.more > :not(summary) {
 .keyline-label {
   font-weight: 620;
 }
+
+.keyfresh > * + * {
+  margin-top: 12px;
+}
+
+.keyfresh-label {
+  margin-top: 18px;
+  font-weight: 620;
+  font-size: 14px;
+}
+
+.keyfresh .code {
+  margin-top: 6px;
+}
+
+/* A long key or command wraps instead of pushing the page sideways. */
+.keyfresh .code code {
+  overflow-wrap: anywhere;
+}

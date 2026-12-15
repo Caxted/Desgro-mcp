@@ -69,18 +69,18 @@ Then **Settings → Environment Variables**:
 | `GOOGLE_REDIRECT_URI` | `https://THEIR-DOMAIN/api/auth/google/callback` | Must match section B exactly |
 | `ALLOWED_EMAILS` | **only the client's address(es)** | Everyone listed can see the connected inbox. **Remove your own address.** |
 | `SESSION_SECRET` | a **new** random value: `openssl rand -hex 32` | Do not reuse yours. Changing it later signs everyone out **and** means pressing Connect Google again |
-| `MCP_API_KEY` | a **new** random value, a different one | Only needed if they will use Claude Code / Claude.ai. Treat it like a password |
+| `MCP_API_KEY` | **leave it out** | If the client ever wants to connect Claude Code, they make their own **connection key** in Setup (section E, step 6). Only set this variable if you can't use storage |
 | `ANTHROPIC_API_KEY` | **leave it out** | The client pastes their own key into **Setup, step 3**, once the site is live (section E). Only set this variable if you can't use storage. |
 | `CHAT_MODEL` | *(optional)* | Default `claude-opus-5-5`. `claude-sonnet-5-5` costs about half and is fine for everyday questions |
 | `GOOGLE_CALENDAR_ID` | *(optional)* | Default `primary` |
 
-**Making the two random values** (`SESSION_SECRET` and `MCP_API_KEY`, run it twice, they must differ). Works on any computer that has Node:
+**Making the random value** (`SESSION_SECRET`). Works on any computer that has Node:
 
 ```bash
 node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 ```
 
-(`openssl rand -hex 32` does the same if you have openssl.) Paste each straight into Vercel; don't save them in a chat or a file.
+(`openssl rand -hex 32` does the same if you have openssl.) Paste it straight into Vercel; don't save it in a chat or a file.
 
 **Do not set** `GOOGLE_REFRESH_TOKEN` or `GOOGLE_SHEET_ID`. The Setup page saves both for the client.
 
@@ -97,6 +97,8 @@ Then **redeploy** so the settings take effect.
 3. **Setup → Create the tracker sheet.** Setup then shows the sheet as ready.
 4. Setup → **Switch on the assistant**: the client creates a key at console.anthropic.com (API keys → Create key, with a little credit added under Billing), pastes it into the box and presses **Save key**. The site checks it with Anthropic (free), then the step says **Ready** and shows only the last four characters. Tell them to set a **monthly spend limit** in the Anthropic console. The key can be replaced or removed there at any time.
 5. *(Optional)* **Gmail drafts → Allow**, only if they want the assistant to save reply drafts. (Google has no "drafts only" permission, so this grant technically also allows sending. The app contains no code that sends mail, and a test enforces that.)
+
+6. *(Optional)* **Connect other AI apps → Create my connection key**, only if they want to use Claude Code or another MCP app. The key (starts with `dgmcp_`) is shown **once**, with a ready-made command containing this site's address. They copy it into a password manager and paste the command in a terminal. The site keeps only a fingerprint, so **nobody can look the key up later**: if it is lost, they press **Make a new key** (the old one stops working at once). **Remove key** switches it off.
 
 - [ ] Signed in · [ ] Google connected · [ ] Tracker sheet created · [ ] Assistant shows Ready
 
@@ -115,6 +117,7 @@ Then **redeploy** so the settings take effect.
 - [ ] **"Set up a video call with <someone> tomorrow at 3pm."** The card shows "Google Meet link: Yes". Press **Confirm**; the event appears in Google Calendar with a Meet link that opens a real call.
 - [ ] **Meeting notes** (only if the client has Google Workspace with transcription): in Setup press **Allow** next to "Meeting notes (Google Meet)", hold a short test call with transcription turned on, then ask "What were the action items in my last meeting?" It should quote the call, offer tasks one at a time, and add nothing until each Confirm. On a free Gmail account, the Recent meetings card lists calls but says "No transcript"; that is expected.
 - [ ] **Look at the answer quality** on three questions the client really asks (e.g. "Who do I owe a reply?"). If the wording is off, tell me; the instructions are in `src/lib/chat/prompt.ts`.
+- [ ] **Connection key** *(only if they want it)*: Setup → **Create my connection key**, paste the command in a terminal, then `claude mcp list` shows `desgro` as connected and "give me my daily summary" works. **Not yet tried by the developer against a real live site** (the key flow and the MCP tools were checked end to end on a local build with a real MCP client). Claude.ai / Claude Desktop custom connectors are **not verified** and may need a sign-in method this server doesn't offer.
 - [ ] Delete the test task and put the test event back.
 
 ---
@@ -125,6 +128,7 @@ Then **redeploy** so the settings take effect.
 - [ ] **Delete your own `.env.local`** from anything you hand over (zip/USB), or hand over only the repo.
 - [ ] If your **development Google Cloud project** is no longer needed, delete it. Otherwise it keeps working with your old secret.
 - [ ] Remove your sign-in address from `ALLOWED_EMAILS` and redeploy.
+- [ ] If you connected **Claude Code** to your trial site, run `claude mcp remove desgro` (and use `--scope user` if you added it that way) so it doesn't keep pointing at the old address.
 - [ ] On your own Google account: myaccount.google.com → **Security → Third-party apps and services** → remove the dev app, so your old refresh token stops working.
 - [ ] Make sure the **client**, not you, is the owner of the Vercel project, the Upstash database, the Google Cloud project and the Anthropic key.
 
@@ -135,6 +139,7 @@ Then **redeploy** so the settings take effect.
 - **Open the site, sign in.** Today shows what needs them now. **Assistant** answers questions in plain English.
 - The assistant **never changes anything on its own**: anything that adds or edits shows a card with **Confirm / Not now**. Bigger changes (moving events, editing sheet cells, saving a draft) open a review page first.
 - It **cannot send emails**.
+- **Connecting other AI apps is optional** (Setup → Connect other AI apps). The key is theirs: shown once, kept only as a fingerprint. Treat it like a password, because it opens their calendar, sheet and inbox to whichever app holds it. If it leaks or is lost: **Make a new key**.
 - Chat history stays **in that browser only**. "Start a new chat" wipes it.
 - Costs: Vercel and Upstash on their plans, plus **Anthropic usage**, which grows with how much they chat. Check usage in console.anthropic.com.
 - Meeting pop-ups work **only while the site is open in a browser tab**. They do not reach a closed phone.
@@ -153,6 +158,9 @@ Then **redeploy** so the settings take effect.
 | "Anthropic didn't accept that key" when saving | Key copied incompletely, deleted, or switched off in the Anthropic console | Create a new key and paste it again |
 | Assistant worked, then says Anthropic refused the key | The key was deleted or the account is blocked; or `SESSION_SECRET` was changed (saved secrets become unreadable) | Paste a key again in Setup → step 3 |
 | Assistant says the key was refused | Wrong or revoked key | Make a new key in console.anthropic.com |
+| Claude Code says "Connecting other apps isn't switched on" (503) | No connection key has been made (or it was removed) | Setup → **Connect other AI apps** → **Create my connection key** |
+| Claude Code gets "Unauthorized" (401) | Old or wrong key, or a new key was made since, or `SESSION_SECRET` was changed | Make a new key in Setup and run the new command (`claude mcp remove desgro` first if it already exists) |
+| They lost the connection key | It can't be read back, by design | Setup → **Make a new key**. The old one stops at once |
 | "Couldn't check this link just now. Nothing was changed." | Storage was unreachable for a moment | Try again in a minute |
 | Sign-in says "not allowed" | Their address is not in `ALLOWED_EMAILS` | Add it and redeploy |
 | Google error `redirect_uri_mismatch` | `GOOGLE_REDIRECT_URI` and the Google Cloud list differ | Make them identical, character for character |

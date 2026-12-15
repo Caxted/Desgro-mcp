@@ -1,16 +1,17 @@
 import type { ReactNode } from "react";
-import CopyButton from "@/components/copy-button";
 import { Icon } from "@/components/icons";
-import { Callout, LinkButton, Pill } from "@/components/ui";
+import { Callout, Card, LinkButton, Pill } from "@/components/ui";
 import { appUrl, requireSession } from "@/lib/auth";
 import { chatConfigured } from "@/lib/chat/config";
 import { loadStatus, trackerConfigured } from "@/lib/dashboard-data";
-import { anthropicKeyInfo, canSaveConnection } from "@/lib/settings";
+import { shortDate } from "@/lib/format";
+import { anthropicKeyInfo, canSaveConnection, mcpKeyInfo } from "@/lib/settings";
 import { storeSummary } from "@/lib/store";
 import { connectExtraHref, problemFromStatus } from "@/lib/problems";
 import { missingCore } from "@/lib/scopes";
 import AssistantKeyForm from "./assistant-key-form";
 import BootstrapButton from "./bootstrap-button";
+import McpKeyForm from "./mcp-key-form";
 
 export const dynamic = "force-dynamic";
 
@@ -35,7 +36,7 @@ export default async function SetupPage({
   const keyInfo = demo ? null : await anthropicKeyInfo();
   const storage = storeSummary();
   const mcpUrl = appUrl("/api/mcp").toString();
-  const command = `claude mcp add --transport http desgro ${mcpUrl} --header "Authorization: Bearer YOUR_MCP_API_KEY"`;
+  const mcpInfo = demo ? null : await mcpKeyInfo();
 
   return (
     <div className="page page-narrow">
@@ -182,26 +183,37 @@ export default async function SetupPage({
         <AssistantKeyForm source={keyInfo?.source ?? null} hint={keyInfo?.hint ?? null} canSave={canSaveConnection()} demo={demo} />
       </Step>
 
-      {/* ---------- for developers: other AI apps ---------- */}
-      <section className="card" id="claude" aria-label="Use it from other AI apps">
-        <details className="more" style={{ marginTop: 0 }}>
-          <summary>Advanced: also use it from Claude Code or another AI app</summary>
+      {/* ---------- optional: other AI apps ---------- */}
+      <Card id="connect" title="Connect other AI apps" icon="plug" aside={<Pill>Optional</Pill>}>
+        <p className="muted">
+          Lets Claude Code, or another AI app that supports MCP, read your day and prepare changes for your approval, using your own
+          account. Most people never need this: Today and the Assistant already do the job.
+        </p>
+        <McpKeyForm
+          source={mcpInfo?.source ?? null}
+          createdLabel={mcpInfo?.source === "saved" ? shortDate(mcpInfo.createdAt.slice(0, 10)) : null}
+          canSave={canSaveConnection()}
+          demo={demo}
+          mcpUrl={mcpUrl}
+        />
+        <details className="more">
+          <summary>Which apps work, and what can they do?</summary>
           <p>
-            This app can also be plugged into other AI apps that support MCP. Run this once in a terminal and that app can
-            read your day and prepare changes for your approval. Replace <code>YOUR_MCP_API_KEY</code> with the{" "}
-            <code>MCP_API_KEY</code> setting.
+            Claude Code works. So should any app that lets you add an MCP server over HTTP with a custom <code>Authorization</code>{" "}
+            header. The connection screen in Claude.ai or Claude Desktop may ask for a different kind of sign-in that this doesn&apos;t
+            support yet.
           </p>
-          <div className="code">
-            <code>{command}</code>
-            <CopyButton text={command} />
-          </div>
+          <p>
+            Apps connected this way can add tasks, follow-ups and new events straight away, without the Confirm step you get in the
+            Assistant. Bigger changes (moving an event, editing sheet cells, saving an email draft) still need your approval on this
+            site. Connect only apps you trust, and treat the key like a password: anyone who has it can read your calendar, inbox and
+            tracker through this site.
+          </p>
           <p className="muted small">
-            Keep that key private, like a password. Anyone who has it can read your calendar, inbox and tracker through this
-            app. To use it from the web or a phone, this site has to be online (deployed), and the address above becomes
-            your live address.
+            This site&apos;s address for them: <code>{mcpUrl}</code>
           </p>
         </details>
-      </section>
+      </Card>
     </div>
   );
 }
