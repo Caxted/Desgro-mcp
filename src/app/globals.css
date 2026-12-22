@@ -2231,3 +2231,47 @@ details.more > :not(summary) {
 .keyfresh .code code {
   overflow-wrap: anywhere;
 }
+
+/* ---------- accounts (Tally) ---------- */
+
+/* An amount on the right of a row: lined up, never split over two lines. */
+.figure {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* One company in the Tally setup: a tick box with its name, easy to hit on a phone. */
+.pick {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 6px 2px;
+  cursor: pointer;
+}
+
+.pick input {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  accent-color: var(--ink);
+}
+
+.sample {
+  width: 100%;
+  margin-top: 8px;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.sample td {
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+}
+
+.sample td:last-child {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}

@@ -20,6 +20,7 @@ import { todayIST } from "@/lib/dates";
 import { demoNow } from "@/lib/demo-data";
 import type { RowWithClient } from "@/lib/domain";
 import {
+  loadAccounts,
   loadEvents,
   loadFollowups,
   loadInbox,
@@ -37,13 +38,17 @@ import {
   initials,
   isOverdue,
   longDate,
+  rupees,
   shortDate,
   shortDayTime,
   startTime,
   waiting,
 } from "@/lib/format";
-import { MEET_CONNECT_HREF, problemFrom, problemFromStatus, TRACKER_PROBLEM } from "@/lib/problems";
+import { MEET_CONNECT_HREF, problemFrom, problemFromStatus, problemFromTally, TRACKER_PROBLEM } from "@/lib/problems";
 import { buildReminders, type Reminder } from "@/lib/reminders";
+import type { Snapshot } from "@/lib/tally/books";
+import { financialYearStart } from "@/lib/tally/requests";
+import { tallyConfigured } from "@/lib/tally/service";
 
 export const dynamic = "force-dynamic";
 
@@ -137,11 +142,20 @@ async function DashboardBody({ demo }: { demo: boolean }) {
   // Nothing else can work until Google is linked, so that is the only thing on the page.
   if (status.state !== "connected") return <ProblemCallout problem={problemFromStatus(status)} />;
 
+  // The accounts only appear once Tally is connected, so nobody else sees an empty box (or a loading flash) for them.
+  const withAccounts = demo || (await tallyConfigured());
+
   // One column on a phone, two on a wide screen: what needs you on the left, the lists you work through on the right.
   return (
     <div className="dash">
       <div className="dash-main">
         <RemindersCard demo={demo} />
+        {/* Tally can be slow (it is a program on another computer), so the accounts load on their own and never hold the page up. */}
+        {withAccounts && (
+          <Suspense fallback={<SkeletonCard rows={4} />}>
+            <AccountsCards demo={demo} />
+          </Suspense>
+        )}
         <ScheduleCard demo={demo} />
         <InboxCard demo={demo} />
       </div>
@@ -359,6 +373,86 @@ async function InboxCard({ demo }: { demo: boolean }) {
           })}
         </ul>
       )}
+    </Card>
+  );
+}
+
+// ---------- the company's accounts (Tally) ----------
+
+async function AccountsCards({ demo }: { demo: boolean }) {
+  const accounts = await loadAccounts(demo);
+  if (!accounts.ok) return <SectionProblem title="Accounts" icon="rupee" problem={problemFromTally(accounts.error)} />;
+  return (
+    <>
+      {accounts.data.map((a) =>
+        a.ok ? (
+          <AccountCard key={a.company} snap={a.snapshot} demo={demo} />
+        ) : (
+          <SectionProblem key={a.company} title={a.company} icon="rupee" problem={problemFromTally(a.error)} />
+        )
+      )}
+    </>
+  );
+}
+
+function AccountCard({ snap, demo }: { snap: Snapshot; demo: boolean }) {
+  const since = shortDate(financialYearStart(snap.as_on));
+  const profit = snap.net_result >= 0;
+  const rows = [
+    { label: "Cash and bank", meta: "In hand and in the bank", value: snap.cash_and_bank },
+    { label: "Customers owe you", meta: "Sundry debtors", value: snap.receivables },
+    { label: "You owe suppliers", meta: "Sundry creditors", value: snap.payables },
+    { label: "Sales this year", meta: `Since ${since}`, value: snap.sales_this_year },
+  ];
+  const ask = `How is ${snap.company} doing this year?`;
+
+  return (
+    <Card
+      title={snap.company}
+      icon="rupee"
+      aside={<span className="hide-sm">As on {shortDate(snap.as_on)}</span>}
+      foot={
+        snap.warnings.length > 0 ? (
+          <>
+            {snap.warnings[0]}
+            {snap.warnings.length > 1 ? ` (and ${snap.warnings.length - 1} more)` : ""}
+          </>
+        ) : demo ? undefined : (
+          <Link className="link" href={`/chat?q=${encodeURIComponent(ask)}`}>
+            Ask the assistant about {snap.company}
+          </Link>
+        )
+      }
+    >
+      <ul className="rows">
+        {rows.map((r) => (
+          <li className="row" key={r.label}>
+            <div className="row-main">
+              <p className="row-title">{r.label}</p>
+              <p className="row-meta">
+                {r.meta}
+                {r.value < 0 ? " · on the unusual side" : ""}
+              </p>
+            </div>
+            <div className="row-aside">
+              <span className="figure">{rupees(r.value)}</span>
+            </div>
+          </li>
+        ))}
+        <li className="row">
+          <div className="row-main">
+            <p className="row-title">{profit ? "Profit" : "Loss"} this year</p>
+            <p className="row-meta">
+              Since {since}
+              {snap.stock_included ? "" : " · stock not included"}
+            </p>
+          </div>
+          <div className="row-aside">
+            <Pill tone={profit ? "ok" : "bad"}>{profit ? "Profit" : "Loss"}</Pill>
+            <span className="figure">{rupees(Math.abs(snap.net_result))}</span>
+          </div>
+        </li>
+      </ul>
     </Card>
   );
 }

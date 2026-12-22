@@ -5,13 +5,14 @@ import { appUrl, requireSession } from "@/lib/auth";
 import { chatConfigured } from "@/lib/chat/config";
 import { loadStatus, trackerConfigured } from "@/lib/dashboard-data";
 import { shortDate } from "@/lib/format";
-import { anthropicKeyInfo, canSaveConnection, mcpKeyInfo } from "@/lib/settings";
+import { anthropicKeyInfo, canSaveConnection, mcpKeyInfo, tallyInfo } from "@/lib/settings";
 import { storeSummary } from "@/lib/store";
 import { connectExtraHref, problemFromStatus } from "@/lib/problems";
 import { missingCore } from "@/lib/scopes";
 import AssistantKeyForm from "./assistant-key-form";
 import BootstrapButton from "./bootstrap-button";
 import McpKeyForm from "./mcp-key-form";
+import TallyForm from "./tally-form";
 
 export const dynamic = "force-dynamic";
 
@@ -37,6 +38,7 @@ export default async function SetupPage({
   const storage = storeSummary();
   const mcpUrl = appUrl("/api/mcp").toString();
   const mcpInfo = demo ? null : await mcpKeyInfo();
+  const tally = demo ? null : await tallyInfo();
 
   return (
     <div className="page page-narrow">
@@ -182,6 +184,36 @@ export default async function SetupPage({
         </p>
         <AssistantKeyForm source={keyInfo?.source ?? null} hint={keyInfo?.hint ?? null} canSave={canSaveConnection()} demo={demo} />
       </Step>
+
+      {/* ---------- optional: the company's accounts (Tally) ---------- */}
+      <Card
+        id="tally"
+        title="Connect your accounts (Tally)"
+        icon="rupee"
+        aside={tally && tally.companies.length > 0 ? <Pill tone="ok">Connected</Pill> : <Pill>Optional</Pill>}
+      >
+        <p className="muted">
+          Shows each company&apos;s cash and bank, what customers owe you, what you owe suppliers, sales and profit, on Today and in the
+          Assistant. It only reads: nothing can be added, changed or deleted in Tally from here.
+        </p>
+        <TallyForm info={tally} canSave={canSaveConnection()} demo={demo} />
+        <details className="more">
+          <summary>What do I need for this?</summary>
+          <p>
+            TallyPrime has to be open on the office computer with the companies loaded, and its HTTP server switched on (port 9000 is the
+            usual one; TallyPrime&apos;s help calls it &ldquo;TallyPrime as server&rdquo;).
+          </p>
+          <p>
+            This site is on the internet and Tally is on a computer in the office, so the two need a safe link between them. Tally has no
+            logins or API keys of its own. Whoever looks after that computer sets up a tunnel or gateway in front of Tally (Tally&apos;s own
+            documentation describes this), and that is what gives you the address and, if it asks for one, the key.
+          </p>
+          <p>
+            Use an <code>https://</code> address. A plain <code>http://</code> address across the internet lets anyone on the way read the key.
+            Two companies can share one address: tick both after checking.
+          </p>
+        </details>
+      </Card>
 
       {/* ---------- optional: other AI apps ---------- */}
       <Card id="connect" title="Connect other AI apps" icon="plug" aside={<Pill>Optional</Pill>}>

@@ -273,7 +273,7 @@ test("every real tool says whether it changes things, and exactly the six tracke
   const writes = tools.filter((t) => !t.readOnly).map((t) => t.name).sort();
   assert.deepEqual(writes, ["add_client", "add_task", "complete_followup", "complete_task", "create_calendar_event", "log_followup"]);
   assert.ok(tools.filter((t) => t.name.startsWith("propose_")).every((t) => t.readOnly), "propose tools change nothing themselves");
-  assert.equal(tools.length, 28);
+  assert.equal(tools.length, 31);
 });
 
 // ---------------------------------------------------------------- edits go to the approval page
@@ -354,7 +354,7 @@ test("the request: the model, the tool list, a cached stable prompt, the clock a
   const r = await ask([say("ok")], { history: [{ role: "user", content: "hello" }] });
   const { params, options } = r.calls[0];
   assert.equal(params.model, "claude-opus-5-5");
-  assert.equal(params.tools.length, 28);
+  assert.equal(params.tools.length, 31);
   assert.ok(params.tools.every((t) => t.input_schema.type === "object" && !("$schema" in t.input_schema)));
   assert.deepEqual(params.messages, [{ role: "user", content: "hello" }]);
   assert.equal(params.system[0].cache_control.type, "ephemeral", "the unchanging part is cached");

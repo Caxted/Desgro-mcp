@@ -9,7 +9,8 @@ import { listFollowupsDue, listTasks } from "@/lib/domain";
 import { emailsNeedingReply, getInboxCounts } from "@/lib/gmail";
 import { listRecentMeetings } from "@/lib/meet";
 import { getConnectionStatus, type ConnectionStatus } from "@/lib/google";
-import { DEMO_STATUS, demoEvents, demoFollowups, demoInbox, demoMeetings, demoTasks } from "@/lib/demo-data";
+import { DEMO_STATUS, demoAccounts, demoEvents, demoFollowups, demoInbox, demoMeetings, demoTasks } from "@/lib/demo-data";
+import { accountSnapshots } from "@/lib/tally/service";
 
 export type Loaded<T> = { ok: true; data: T } | { ok: false; error: unknown };
 
@@ -46,6 +47,11 @@ export const loadFollowups = cache((demo: boolean) =>
 /** Past Google Meet calls (last 7 days). Only asked for once the optional Meeting notes permission is granted. */
 export const loadMeetings = cache((demo: boolean) =>
   settle(async () => (demo ? demoMeetings() : await listRecentMeetings({ days: 7, max: 5 })))
+);
+
+/** The accounts figures, one entry per Tally company (empty when Tally isn't connected). Given up on after 10 seconds so the page never waits long. */
+export const loadAccounts = cache((demo: boolean) =>
+  settle(async () => (demo ? demoAccounts() : await accountSnapshots({ timeoutMs: 10_000 })))
 );
 
 export const loadTasks = cache((demo: boolean) =>

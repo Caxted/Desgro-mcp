@@ -8,6 +8,7 @@ import type { NeedsReplyItem } from "@/lib/gmail-parse";
 import { groupStatus, SCOPE_GROUPS } from "@/lib/scopes";
 import { todayIST } from "@/lib/dates";
 import type { ConnectionStatus } from "@/lib/google";
+import type { CompanySnapshot } from "@/lib/tally/service";
 
 function ymd(offsetDays: number): string {
   const d = new Date(`${todayIST()}T00:00:00Z`);
@@ -149,3 +150,40 @@ export const DEMO_STATUS: ConnectionStatus = {
   state: "connected",
   groups: groupStatus(SCOPE_GROUPS.filter((g) => !g.optional).flatMap((g) => g.scopes)),
 };
+
+/** Sample accounts for two made-up companies, so the Accounts cards can be seen without a Tally connection. */
+export function demoAccounts(): CompanySnapshot[] {
+  const asOn = todayIST();
+  return [
+    {
+      company: "Sample Motors Pvt Ltd",
+      ok: true,
+      snapshot: {
+        company: "Sample Motors Pvt Ltd",
+        as_on: asOn,
+        cash_and_bank: 1300000,
+        receivables: 450000,
+        payables: 200000,
+        sales_this_year: 4800000,
+        net_result: 1290000,
+        stock_included: true,
+        warnings: [],
+      },
+    },
+    {
+      company: "Sample Developers Pvt Ltd",
+      ok: true,
+      snapshot: {
+        company: "Sample Developers Pvt Ltd",
+        as_on: asOn,
+        cash_and_bank: 900000,
+        receivables: 0,
+        payables: 1250000,
+        sales_this_year: 7000000,
+        net_result: -180000,
+        stock_included: true,
+        warnings: [],
+      },
+    },
+  ];
+}
