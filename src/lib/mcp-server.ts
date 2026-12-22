@@ -346,6 +346,7 @@ export function buildServer() {
       const conn = await tally.requireTally();
       return textResult({
         companies: conn.companies,
+        ...(conn.kind === "sent" ? { last_received: conn.deliveries.map((d) => ({ company: d.name, as_on: d.asOn, received_at: d.receivedAt })) } : {}),
         ...(conn.companies.length === 0 ? { message: "Tally is connected but no company is chosen yet. Open Setup and choose the companies to read." } : {}),
       });
     }

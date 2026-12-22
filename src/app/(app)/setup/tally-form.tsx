@@ -360,6 +360,43 @@ function NamesFound({ names }: { names: Names }) {
   );
 }
 
+/** The sorting words on their own, for when Tally sends its figures here and there is no connection form to put them in. */
+export function TallyWords({ words: saved, canSave }: { words: CategoryWords; canSave: boolean }) {
+  const router = useRouter();
+  const [words, setWords] = useState<WordBoxes>(toBoxes(saved));
+  const [working, setWorking] = useState(false);
+  const [notice, setNotice] = useState<Notice | null>(null);
+
+  async function save() {
+    setWorking(true);
+    const res = await fetch("/api/setup/tally", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "words", categories: words }),
+    }).catch(() => null);
+    setWorking(false);
+    setNotice(res?.ok ? { tone: "ok", title: "Saved" } : { tone: "warn", title: "That wasn't saved", text: "Please try again." });
+    if (res?.ok) router.refresh();
+  }
+
+  return (
+    <details className="more">
+      <summary>How stock, sales and purchases are sorted</summary>
+      <WordsEditor words={words} onChange={setWords} disabled={working} />
+      <div className="btn-row">
+        <button type="button" className="btn btn-secondary" onClick={save} disabled={working || !canSave}>
+          {working ? "Saving…" : "Save these words"}
+        </button>
+      </div>
+      {notice && (
+        <Callout tone={notice.tone} title={notice.title}>
+          {notice.text}
+        </Callout>
+      )}
+    </details>
+  );
+}
+
 /**
  * Tally has no "vehicle" or "spare part" of its own, only the names you gave your stock groups and ledgers. So the
  * split is made by looking for these words in those names. Anything that matches none of them is shown as "Other".

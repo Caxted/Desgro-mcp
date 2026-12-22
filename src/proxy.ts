@@ -8,9 +8,9 @@ import { SESSION_COOKIE, parseAllowedEmails, readSession, usableSecret } from "@
  * verifies the session itself (requireSession / sessionFromRequest).
  */
 
-// Reachable without a session. /api/mcp is protected by its own Bearer key instead.
+// Reachable without a session. /api/mcp and /api/tally/push are each protected by their own Bearer key instead.
 // /manifest.webmanifest is the "install as an app" file: browsers fetch it without cookies, and it holds only the app's name and icons.
-const PUBLIC_PATHS = ["/login", "/api/auth", "/api/mcp", "/manifest.webmanifest"];
+const PUBLIC_PATHS = ["/login", "/api/auth", "/api/mcp", "/api/tally/push", "/manifest.webmanifest"];
 
 const isPublic = (pathname: string) =>
   PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));

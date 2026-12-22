@@ -40,6 +40,10 @@ yarn-error.log*
 # Google OAuth client downloads (they contain the client secret)
 client_secret_*.json
 
+# The Tally add-on's settings file holds a key, and so does the compiled file made from it
+/tally-addon/DesgroSettings.tdl
+*.tcp
+
 # vercel
 .vercel
 
