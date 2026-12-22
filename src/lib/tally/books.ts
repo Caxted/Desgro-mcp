@@ -28,13 +28,25 @@ export type LedgerRow = {
   credit: number;
 };
 
+export type StockRow = {
+  name: string;
+  /** The stock group the item sits in directly, and every group above it (nearest first). */
+  group: string;
+  chain: string[];
+  opening: number;
+  closing: number;
+  /** How many are in stock (null when Tally's quantity couldn't be read), and the unit it is counted in ("Nos"). */
+  quantity: number | null;
+  unit: string;
+};
+
 export type Books = {
   company: string;
   asOn: string;
   fyStart: string;
   ledgers: LedgerRow[];
-  /** Stock valuation at the start of the year and at `asOn`, or null when it couldn't be read. */
-  stock: { opening: number; closing: number } | null;
+  /** Stock valuation at the start of the year and at `asOn`, item by item, or null when it couldn't be read. */
+  stock: { opening: number; closing: number; items: StockRow[] } | null;
   warnings: string[];
 };
 
@@ -105,19 +117,52 @@ async function readGroups(conn: Conn, company: string, timeoutMs?: number): Prom
   return map;
 }
 
+/** "12 Nos" -> 12 and "Nos"; "1,200.50 Kgs" -> 1200.5 and "Kgs". Anything else is "unknown", never a guess. */
+export function parseQuantity(raw: string): { quantity: number | null; unit: string } {
+  const m = /^\s*(-?[\d,]*\.?\d+)\s*(.*)$/.exec(raw);
+  if (!m) return { quantity: null, unit: "" };
+  const n = Number(m[1].replace(/,/g, ""));
+  return Number.isFinite(n) ? { quantity: n, unit: m[2].trim().slice(0, 20) } : { quantity: null, unit: "" };
+}
+
 async function readStock(conn: Conn, company: string, from: string, to: string, timeoutMs?: number) {
   const envelope = await tallyExport(
     conn,
-    collectionRequest({ id: "DGStock", company, type: "StockItem", fetch: ["Name", "OpeningValue", "ClosingValue"], from, to }),
+    collectionRequest({
+      id: "DGStock",
+      company,
+      type: "StockItem",
+      fetch: ["Name", "Parent", "OpeningValue", "ClosingValue", "ClosingBalance"],
+      from,
+      to,
+    }),
     { company, timeoutMs }
   );
-  let opening = 0;
-  let closing = 0;
+  return objectsOf(envelope)
+    .map((o) => ({
+      name: nameOf(o),
+      // An item that sits in no group has Tally's "Primary" as its parent.
+      parent: textOf(firstChild(o, "PARENT")).replace(/^primary$/i, ""),
+      opening: magnitude(textOf(firstChild(o, "OPENINGVALUE"))) ?? 0,
+      closing: magnitude(textOf(firstChild(o, "CLOSINGVALUE"))) ?? 0,
+      ...parseQuantity(textOf(firstChild(o, "CLOSINGBALANCE"))),
+    }))
+    .filter((i) => i.name);
+}
+
+/** stock group name (lower case) -> the group above it, like readGroups does for ledger groups. */
+async function readStockGroups(conn: Conn, company: string, timeoutMs?: number): Promise<Map<string, string>> {
+  const envelope = await tallyExport(conn, collectionRequest({ id: "DGStockGroups", company, type: "StockGroup", fetch: ["Name", "Parent"] }), {
+    company,
+    timeoutMs,
+  });
+  const map = new Map<string, string>();
   for (const o of objectsOf(envelope)) {
-    opening += magnitude(textOf(firstChild(o, "OPENINGVALUE"))) ?? 0;
-    closing += magnitude(textOf(firstChild(o, "CLOSINGVALUE"))) ?? 0;
+    const name = nameOf(o);
+    const parent = textOf(firstChild(o, "PARENT"));
+    if (name) map.set(name.toLowerCase(), /^primary$/i.test(parent) ? "" : parent);
   }
-  return { opening: round2(opening), closing: round2(closing) };
+  return map;
 }
 
 function chainOf(parent: string, groups: Map<string, string> | null): string[] {
@@ -156,7 +201,22 @@ export async function loadBooks(conn: Conn, company: string, asOn: string, opts:
 
   let stock: Books["stock"] = null;
   try {
-    stock = await readStock(conn, company, fyStart, asOn, opts.timeoutMs);
+    const items = await readStock(conn, company, fyStart, asOn, opts.timeoutMs);
+    // The stock group tree only sharpens the sorting into vehicles and spares, so it is allowed to fail quietly.
+    const stockGroups = await readStockGroups(conn, company, opts.timeoutMs).catch(() => null);
+    stock = {
+      opening: round2(items.reduce((a, i) => a + i.opening, 0)),
+      closing: round2(items.reduce((a, i) => a + i.closing, 0)),
+      items: items.map((i) => ({
+        name: i.name,
+        group: i.parent,
+        chain: chainOf(i.parent, stockGroups),
+        opening: i.opening,
+        closing: i.closing,
+        quantity: i.quantity,
+        unit: i.unit,
+      })),
+    };
   } catch (e) {
     warnings.push(`Stock values couldn't be read (${problemText(e)}), so gross profit and net profit leave stock out.`);
   }
@@ -171,19 +231,33 @@ export async function loadBooks(conn: Conn, company: string, asOn: string, opts:
   };
 }
 
-/** A few of the biggest balances, read the cheap way (ledgers only). Setup shows them so the sign setting can be checked against Tally. */
-export async function sampleLedgers(conn: Conn, company: string, asOn: string, opts: { count?: number; timeoutMs?: number } = {}) {
-  const rows = await readLedgers(conn, company, financialYearStart(asOn), asOn, [], opts.timeoutMs);
-  return rows
-    .filter((r) => r.credit !== 0)
-    .sort((a, b) => Math.abs(b.credit) - Math.abs(a.credit))
-    .slice(0, opts.count ?? 4)
-    .map((r) => ({ name: r.name, group: r.parent, balance: describe(r.credit) }));
+/**
+ * What Setup shows after "Check connection": a few of the biggest balances (to check debit and credit against
+ * TallyPrime) and the real names of the stock groups and the sales and purchase ledgers (so the words that sort
+ * them into vehicles, spares and service can be matched to how this business named things).
+ */
+export async function discover(conn: Conn, company: string, asOn: string, opts: { timeoutMs?: number } = {}) {
+  const books = await loadBooks(conn, company, asOn, opts);
+  const names = (rows: LedgerRow[]) =>
+    [...rows].sort((a, b) => Math.abs(b.credit) - Math.abs(a.credit)).slice(0, 12).map((l) => l.name);
+  const groupTotals = new Map<string, number>();
+  for (const i of books.stock?.items ?? []) groupTotals.set(i.group || "(no group)", (groupTotals.get(i.group || "(no group)") ?? 0) + i.closing);
+  return {
+    sample: [...books.ledgers]
+      .filter((l) => l.credit !== 0)
+      .sort((a, b) => Math.abs(b.credit) - Math.abs(a.credit))
+      .slice(0, 4)
+      .map((l) => ({ name: l.name, group: l.group, balance: describe(l.credit) })),
+    stockGroups: [...groupTotals.entries()].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([g]) => g),
+    salesLedgers: names(books.ledgers.filter((l) => inGroup(l, "Sales Accounts"))),
+    purchaseLedgers: names(books.ledgers.filter((l) => inGroup(l, "Purchase Accounts"))),
+    stockRead: books.stock !== null,
+  };
 }
 
 // ---------- views ----------
 
-const inGroup = (l: LedgerRow, group: string): boolean => {
+export const inGroup = (l: LedgerRow, group: string): boolean => {
   const g = group.toLowerCase();
   return l.chain.some((c) => c.toLowerCase() === g);
 };

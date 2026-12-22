@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import {
+  Callout,
   Card,
   DashGridSkeleton,
   Empty,
@@ -12,12 +13,15 @@ import {
   SkeletonCard,
   type Tone,
 } from "@/components/ui";
+import { KpiGrid } from "@/components/accounts-ui";
+import BriefingCard from "./briefing-card";
 import { AlertsToggle } from "@/components/meeting-alerts";
 import { Icon } from "@/components/icons";
-import { requireSession } from "@/lib/auth";
+import { requireSession, sessionSecret } from "@/lib/auth";
+import { loadBriefing } from "@/lib/analysis/saved";
 import { chatConfigured } from "@/lib/chat/config";
 import { todayIST } from "@/lib/dates";
-import { demoNow } from "@/lib/demo-data";
+import { demoBriefing, demoNow } from "@/lib/demo-data";
 import type { RowWithClient } from "@/lib/domain";
 import {
   loadAccounts,
@@ -38,7 +42,6 @@ import {
   initials,
   isOverdue,
   longDate,
-  rupees,
   shortDate,
   shortDayTime,
   startTime,
@@ -47,7 +50,6 @@ import {
 import { MEET_CONNECT_HREF, problemFrom, problemFromStatus, problemFromTally, TRACKER_PROBLEM } from "@/lib/problems";
 import { buildReminders, type Reminder } from "@/lib/reminders";
 import type { Snapshot } from "@/lib/tally/books";
-import { financialYearStart } from "@/lib/tally/requests";
 import { tallyConfigured } from "@/lib/tally/service";
 
 export const dynamic = "force-dynamic";
@@ -62,6 +64,8 @@ export default async function Home({
 }) {
   const session = await requireSession("/");
   const demo = (await searchParams).demo === "1";
+  // The accounts come first on this page, and they don't depend on Google, so this is decided before anything else streams in.
+  const withAccounts = demo || (await tallyConfigured());
 
   return (
     <div className="page page-wide">
@@ -82,15 +86,80 @@ export default async function Home({
         )}
       </header>
 
-      <Suspense fallback={<GlanceSkeleton />}>
-        <Glance demo={demo} />
-      </Suspense>
+      {/* 0. One button that reads everything once and writes a short briefing. Nothing runs until it is pressed. */}
+      <section className="home-section" aria-label="Daily briefing">
+        <Suspense fallback={<SkeletonCard rows={2} />}>
+          <BriefingSection demo={demo} />
+        </Suspense>
+      </section>
 
-      <Suspense fallback={<DashGridSkeleton />}>
-        <DashboardBody demo={demo} />
-      </Suspense>
+      {/* 1. The business. Either the numbers, or one clear reminder to connect them. */}
+      {withAccounts ? (
+        <section className="home-section" aria-labelledby="biz-title">
+          <div className="section-head">
+            <h2 id="biz-title" className="section-title">
+              Your business
+            </h2>
+            <Link className="link" href={demo ? "/accounts?demo=1" : "/accounts"}>
+              Open accounts
+            </Link>
+          </div>
+          {/* Tally can be slow (it is a program on another computer), so the numbers load on their own and never hold the rest up. */}
+          <Suspense
+            fallback={
+              <div className="biz-grid">
+                <SkeletonCard rows={4} />
+                <SkeletonCard rows={4} />
+              </div>
+            }
+          >
+            <BusinessCards demo={demo} />
+          </Suspense>
+        </section>
+      ) : (
+        <section className="home-section" aria-label="Your business">
+          <Callout
+            tone="info"
+            title="Connect your accounts (Tally)"
+            actions={
+              <LinkButton href="/setup#tally">
+                <Icon name="rupee" size={17} />
+                Connect Tally
+              </LinkButton>
+            }
+          >
+            Your cash and bank, what customers owe you, stock, sales and profit for each company would show up right here, above
+            your day. It takes a few minutes with whoever looks after the office computer.
+          </Callout>
+        </section>
+      )}
+
+      {/* 2. The day: today's numbers, then the lists. */}
+      <section className="home-section" aria-labelledby="day-title">
+        <div className="section-head">
+          <h2 id="day-title" className="section-title">
+            Your day
+          </h2>
+        </div>
+        <Suspense fallback={<GlanceSkeleton />}>
+          <Glance demo={demo} />
+        </Suspense>
+        <Suspense fallback={<DashGridSkeleton />}>
+          <DashboardBody demo={demo} />
+        </Suspense>
+      </section>
     </div>
   );
+}
+
+// ---------- the Analyze button's card ----------
+
+async function BriefingSection({ demo }: { demo: boolean }) {
+  if (demo) return <BriefingCard initial={demoBriefing()} configured={false} demo />;
+  const secret = sessionSecret();
+  // Both are quick reads of saved settings. If either can't be read the card still shows, without a saved briefing.
+  const [configured, saved] = await Promise.all([chatConfigured(), secret ? loadBriefing(secret).catch(() => null) : null]);
+  return <BriefingCard initial={saved ?? null} configured={configured} demo={false} />;
 }
 
 // ---------- the row of numbers under the greeting ----------
@@ -142,20 +211,11 @@ async function DashboardBody({ demo }: { demo: boolean }) {
   // Nothing else can work until Google is linked, so that is the only thing on the page.
   if (status.state !== "connected") return <ProblemCallout problem={problemFromStatus(status)} />;
 
-  // The accounts only appear once Tally is connected, so nobody else sees an empty box (or a loading flash) for them.
-  const withAccounts = demo || (await tallyConfigured());
-
   // One column on a phone, two on a wide screen: what needs you on the left, the lists you work through on the right.
   return (
     <div className="dash">
       <div className="dash-main">
         <RemindersCard demo={demo} />
-        {/* Tally can be slow (it is a program on another computer), so the accounts load on their own and never hold the page up. */}
-        {withAccounts && (
-          <Suspense fallback={<SkeletonCard rows={4} />}>
-            <AccountsCards demo={demo} />
-          </Suspense>
-        )}
         <ScheduleCard demo={demo} />
         <InboxCard demo={demo} />
       </div>
@@ -379,80 +439,45 @@ async function InboxCard({ demo }: { demo: boolean }) {
 
 // ---------- the company's accounts (Tally) ----------
 
-async function AccountsCards({ demo }: { demo: boolean }) {
+async function BusinessCards({ demo }: { demo: boolean }) {
   const accounts = await loadAccounts(demo);
-  if (!accounts.ok) return <SectionProblem title="Accounts" icon="rupee" problem={problemFromTally(accounts.error)} />;
+  if (!accounts.ok) return <SectionProblem title="Your accounts" icon="rupee" problem={problemFromTally(accounts.error)} />;
   return (
-    <>
+    <div className="biz-grid">
       {accounts.data.map((a) =>
         a.ok ? (
-          <AccountCard key={a.company} snap={a.snapshot} demo={demo} />
+          <BusinessCard key={a.company} snap={a.snapshot} demo={demo} />
         ) : (
           <SectionProblem key={a.company} title={a.company} icon="rupee" problem={problemFromTally(a.error)} />
         )
       )}
-    </>
+    </div>
   );
 }
 
-function AccountCard({ snap, demo }: { snap: Snapshot; demo: boolean }) {
-  const since = shortDate(financialYearStart(snap.as_on));
-  const profit = snap.net_result >= 0;
-  const rows = [
-    { label: "Cash and bank", meta: "In hand and in the bank", value: snap.cash_and_bank },
-    { label: "Customers owe you", meta: "Sundry debtors", value: snap.receivables },
-    { label: "You owe suppliers", meta: "Sundry creditors", value: snap.payables },
-    { label: "Sales this year", meta: `Since ${since}`, value: snap.sales_this_year },
-  ];
-  const ask = `How is ${snap.company} doing this year?`;
-
+/** One company: the four figures an owner looks at first, how the year is going, and a way into the detail. */
+function BusinessCard({ snap, demo }: { snap: Snapshot; demo: boolean }) {
+  const href = `/accounts?company=${encodeURIComponent(snap.company)}${demo ? "&demo=1" : ""}`;
   return (
     <Card
       title={snap.company}
       icon="rupee"
       aside={<span className="hide-sm">As on {shortDate(snap.as_on)}</span>}
       foot={
-        snap.warnings.length > 0 ? (
-          <>
-            {snap.warnings[0]}
-            {snap.warnings.length > 1 ? ` (and ${snap.warnings.length - 1} more)` : ""}
-          </>
-        ) : demo ? undefined : (
-          <Link className="link" href={`/chat?q=${encodeURIComponent(ask)}`}>
-            Ask the assistant about {snap.company}
+        <>
+          {snap.warnings.length > 0 && (
+            <p className="foot-warn">
+              {snap.warnings[0]}
+              {snap.warnings.length > 1 ? ` (and ${snap.warnings.length - 1} more)` : ""}
+            </p>
+          )}
+          <Link className="link" href={href}>
+            Profit &amp; loss, stock, sales and more
           </Link>
-        )
+        </>
       }
     >
-      <ul className="rows">
-        {rows.map((r) => (
-          <li className="row" key={r.label}>
-            <div className="row-main">
-              <p className="row-title">{r.label}</p>
-              <p className="row-meta">
-                {r.meta}
-                {r.value < 0 ? " · on the unusual side" : ""}
-              </p>
-            </div>
-            <div className="row-aside">
-              <span className="figure">{rupees(r.value)}</span>
-            </div>
-          </li>
-        ))}
-        <li className="row">
-          <div className="row-main">
-            <p className="row-title">{profit ? "Profit" : "Loss"} this year</p>
-            <p className="row-meta">
-              Since {since}
-              {snap.stock_included ? "" : " · stock not included"}
-            </p>
-          </div>
-          <div className="row-aside">
-            <Pill tone={profit ? "ok" : "bad"}>{profit ? "Profit" : "Loss"}</Pill>
-            <span className="figure">{rupees(Math.abs(snap.net_result))}</span>
-          </div>
-        </li>
-      </ul>
+      <KpiGrid snap={snap} />
     </Card>
   );
 }

@@ -7,6 +7,7 @@ import * as meet from "@/lib/meet";
 import { registerEditTools } from "@/lib/mcp-edit-tools";
 import { gatherReminders } from "@/lib/reminders-source";
 import { ledgerView, profitAndLoss } from "@/lib/tally/books";
+import { fixedAssets, salesAndPurchases, stockView } from "@/lib/tally/details";
 import * as tally from "@/lib/tally/service";
 
 /** Builds a fresh server with every tool registered. Called once per HTTP request. */
@@ -385,6 +386,53 @@ export function buildServer() {
       annotations: READ,
     },
     async ({ company, as_on }) => textResult({ note: UNTRUSTED_TALLY_NOTE, ...profitAndLoss(await tally.getBooks(company, as_on)) })
+  );
+
+  server.registerTool(
+    "tally_stock",
+    {
+      title: "Tally stock",
+      description:
+        "One Tally company's stock as on `as_on` (default today): total value, and the value sorted into vehicles, spare parts and so on (by the names of its stock groups), with the biggest items, their quantities and the stock groups. Items that match none of the words are listed as 'other'. Repeat any warning or note to the owner. Read-only.",
+      inputSchema: {
+        company: z.string().optional().describe("Company name or part of it, e.g. 'motors'. Not needed when only one company is connected."),
+        as_on: z.string().optional().describe("YYYY-MM-DD (default today)"),
+      },
+      annotations: READ,
+    },
+    async ({ company, as_on }) =>
+      textResult({ note: UNTRUSTED_TALLY_NOTE, ...stockView(await tally.getBooks(company, as_on), await tally.categoryWords()) })
+  );
+
+  server.registerTool(
+    "tally_sales_purchases",
+    {
+      title: "Tally sales and purchases",
+      description:
+        "One Tally company's sales and purchases for the financial year so far (it starts on 1 April), up to `as_on` (default today), split into vehicles, spare parts and service by the names of the sales and purchase ledgers, with the biggest ledgers in each. The totals are the ones in the profit and loss. Ledgers matching none of the words are listed as 'other'. Repeat any note to the owner. Read-only.",
+      inputSchema: {
+        company: z.string().optional().describe("Company name or part of it, e.g. 'motors'. Not needed when only one company is connected."),
+        as_on: z.string().optional().describe("YYYY-MM-DD (default today)"),
+      },
+      annotations: READ,
+    },
+    async ({ company, as_on }) =>
+      textResult({ note: UNTRUSTED_TALLY_NOTE, ...salesAndPurchases(await tally.getBooks(company, as_on), await tally.categoryWords()) })
+  );
+
+  server.registerTool(
+    "tally_fixed_assets",
+    {
+      title: "Tally fixed assets",
+      description:
+        "One Tally company's fixed assets (everything under Tally's Fixed Assets group: land, buildings, machinery, vehicles, furniture...) with each ledger's book balance, grouped, as on `as_on` (default today). Read-only.",
+      inputSchema: {
+        company: z.string().optional().describe("Company name or part of it, e.g. 'developers'. Not needed when only one company is connected."),
+        as_on: z.string().optional().describe("YYYY-MM-DD (default today)"),
+      },
+      annotations: READ,
+    },
+    async ({ company, as_on }) => textResult({ note: UNTRUSTED_TALLY_NOTE, ...fixedAssets(await tally.getBooks(company, as_on)) })
   );
 
   // Phase 2: editing. Every change goes through an approval link the owner opens (see mcp-edit-tools.ts).

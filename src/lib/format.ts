@@ -148,6 +148,11 @@ export function waiting(days: number): string {
   return `${days} day${days === 1 ? "" : "s"}`;
 }
 
+/** An amount that carries a side, as written in Tally's own books: "₹12,50,000 Dr". Zero has no side. */
+export function drcr(m: { amount: number; side: "Dr" | "Cr" | null }): string {
+  return m.side ? `${rupees(m.amount)} ${m.side}` : rupees(0);
+}
+
 /** Money for the dashboard: whole rupees in Indian grouping (₹12,34,567). A minus sign marks the unusual side. */
 export function rupees(n: number): string {
   const whole = Math.round(Math.abs(n));

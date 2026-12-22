@@ -1,3 +1,5 @@
+import type { CategoryWords } from "./categories";
+
 /** How this app reaches Tally. Saved from Setup (sealed), or read from the TALLY_* variables as a fallback. */
 export type TallyConnection = {
   /** Where Tally answers: TallyPrime's own port (http://host:9000), or a tunnel/gateway address in front of it. */
@@ -13,4 +15,6 @@ export type TallyConnection = {
   debitIsNegative: boolean;
   /** The companies this app reads, by their exact names in Tally. */
   companies: string[];
+  /** The words that sort stock, sales and purchases into vehicles, spare parts and service. Missing means the defaults. */
+  categories?: CategoryWords;
 };

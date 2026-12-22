@@ -38,7 +38,7 @@ export async function POST(req: NextRequest) {
     return json(
       {
         error: "not_configured",
-        message: "The assistant needs your Anthropic key. Open Setup and add it in step 3.",
+        message: "The assistant needs your Anthropic key. Open Setup and add it in step 4.",
       },
       503
     );

@@ -9,8 +9,9 @@ import { listFollowupsDue, listTasks } from "@/lib/domain";
 import { emailsNeedingReply, getInboxCounts } from "@/lib/gmail";
 import { listRecentMeetings } from "@/lib/meet";
 import { getConnectionStatus, type ConnectionStatus } from "@/lib/google";
-import { DEMO_STATUS, demoAccounts, demoEvents, demoFollowups, demoInbox, demoMeetings, demoTasks } from "@/lib/demo-data";
-import { accountSnapshots } from "@/lib/tally/service";
+import { DEFAULT_WORDS } from "@/lib/tally/categories";
+import { DEMO_STATUS, demoAccounts, demoBooks, demoEvents, demoFollowups, demoInbox, demoMeetings, demoTasks } from "@/lib/demo-data";
+import { accountSnapshots, companyBooks } from "@/lib/tally/service";
 
 export type Loaded<T> = { ok: true; data: T } | { ok: false; error: unknown };
 
@@ -52,6 +53,11 @@ export const loadMeetings = cache((demo: boolean) =>
 /** The accounts figures, one entry per Tally company (empty when Tally isn't connected). Given up on after 10 seconds so the page never waits long. */
 export const loadAccounts = cache((demo: boolean) =>
   settle(async () => (demo ? demoAccounts() : await accountSnapshots({ timeoutMs: 10_000 })))
+);
+
+/** One company's whole books, for the Accounts page. */
+export const loadCompany = cache((demo: boolean, company: string) =>
+  settle(async () => (demo ? { books: demoBooks(company), words: DEFAULT_WORDS } : await companyBooks(company, { timeoutMs: 20_000 })))
 );
 
 export const loadTasks = cache((demo: boolean) =>

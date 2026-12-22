@@ -6,7 +6,7 @@ import Anthropic from "@anthropic-ai/sdk";
  */
 export function plainAssistantError(e: unknown): string {
   if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) {
-    return "Anthropic refused the assistant's key. Open Setup and paste a new one in step 3.";
+    return "Anthropic refused the assistant's key. Open Setup and paste a new one in step 4.";
   }
   if (e instanceof Anthropic.RateLimitError) {
     return "The assistant is busy right now. Try again in a minute.";

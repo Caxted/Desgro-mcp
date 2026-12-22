@@ -3,10 +3,16 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Callout } from "@/components/ui";
+import { CATEGORY_LABELS, DEFAULT_WORDS, type CategoryKey, type CategoryWords } from "@/lib/tally/categories";
 
 type Notice = { tone: "ok" | "warn"; title: string; text?: string };
 type Sample = { company: string; rows: { name: string; group: string; amount: number; side: string | null }[] };
-type Checked = { companies: string[]; sample: Sample | null };
+type Names = { stockGroups: string[]; salesLedgers: string[]; purchaseLedgers: string[]; stockRead: boolean };
+type Checked = { companies: string[]; sample: Sample | null; names: Names | null };
+type WordBoxes = Record<CategoryKey, string>;
+
+const KINDS: CategoryKey[] = ["vehicle", "spare", "service"];
+const toBoxes = (w: CategoryWords): WordBoxes => ({ vehicle: w.vehicle.join(", "), spare: w.spare.join(", "), service: w.service.join(", ") });
 
 export type TallyFormInfo = {
   source: "saved" | "env";
@@ -15,6 +21,7 @@ export type TallyFormInfo = {
   keyHint: string | null;
   debitIsNegative: boolean;
   companies: string[];
+  categories: CategoryWords;
 } | null;
 
 const inr = (n: number) => `\u20B9${n.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
@@ -34,7 +41,8 @@ export default function TallyForm({ info, canSave, demo }: { info: TallyFormInfo
   const [debitPositive, setDebitPositive] = useState(false);
   const [checked, setChecked] = useState<Checked | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
-  const [working, setWorking] = useState<"" | "check" | "save" | "remove">("");
+  const [words, setWords] = useState<WordBoxes>(() => toBoxes(info?.categories ?? DEFAULT_WORDS));
+  const [working, setWorking] = useState<"" | "check" | "save" | "remove" | "words">("");
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
 
@@ -70,7 +78,7 @@ export default function TallyForm({ info, canSave, demo }: { info: TallyFormInfo
     setWorking("");
     if (r.ok) {
       const found = (r.data.companies as string[]) ?? [];
-      setChecked({ companies: found, sample: (r.data.sample as Sample | null) ?? null });
+      setChecked({ companies: found, sample: (r.data.sample as Sample | null) ?? null, names: (r.data.names as Names | null) ?? null });
       setPicked(found.length <= 6 ? found : []);
     } else {
       setChecked(null);
@@ -82,7 +90,7 @@ export default function TallyForm({ info, canSave, demo }: { info: TallyFormInfo
     if (!checked || picked.length === 0 || working) return;
     setWorking("save");
     setNotice(null);
-    const r = await call("POST", { action: "save", ...fields(), companies: picked });
+    const r = await call("POST", { action: "save", ...fields(), companies: picked, categories: words });
     setWorking("");
     if (r.ok) {
       setKey("");
@@ -103,6 +111,19 @@ export default function TallyForm({ info, canSave, demo }: { info: TallyFormInfo
     setConfirmRemove(false);
     if (r.ok) router.refresh();
     else setNotice({ tone: "warn", title: "The connection wasn't removed", text: messageOf(r.data) });
+  }
+
+  async function saveWords() {
+    setWorking("words");
+    setNotice(null);
+    const r = await call("POST", { action: "words", categories: words });
+    setWorking("");
+    if (r.ok) {
+      setNotice({ tone: "ok", title: "Saved", text: "Stock, sales and purchases are sorted with these words from now on." });
+      router.refresh();
+    } else {
+      setNotice({ tone: "warn", title: "That wasn't saved", text: messageOf(r.data) });
+    }
   }
 
   const disabled = demo || !canSave;
@@ -142,6 +163,20 @@ export default function TallyForm({ info, canSave, demo }: { info: TallyFormInfo
               ))}
           </div>
           {confirmRemove && <p className="muted small">The accounts disappear from Today and from the assistant. Nothing in Tally is touched.</p>}
+          <details className="more">
+            <summary>How stock, sales and purchases are sorted</summary>
+            <WordsEditor words={words} onChange={setWords} disabled={working !== "" || demo || info.source === "env"} />
+            {info.source === "saved" && (
+              <div className="btn-row">
+                <button type="button" className="btn btn-secondary" onClick={saveWords} disabled={working !== "" || demo || !canSave}>
+                  {working === "words" ? "Saving…" : "Save these words"}
+                </button>
+                <button type="button" className="btn btn-ghost" onClick={() => setWords(toBoxes(DEFAULT_WORDS))} disabled={working !== "" || demo}>
+                  Back to the usual words
+                </button>
+              </div>
+            )}
+          </details>
         </>
       )}
 
@@ -278,6 +313,12 @@ export default function TallyForm({ info, canSave, demo }: { info: TallyFormInfo
             </div>
           )}
 
+          {checked.names && <NamesFound names={checked.names} />}
+          <div style={{ marginTop: 12 }}>
+            <p className="row-title">How should stock, sales and purchases be sorted?</p>
+            <WordsEditor words={words} onChange={setWords} disabled={working !== "" || demo} />
+          </div>
+
           <div className="btn-row" style={{ marginTop: 14 }}>
             <button type="button" className="btn btn-primary" onClick={save} disabled={working !== "" || disabled || picked.length === 0}>
               {working === "save" ? "Saving…" : "Save and connect"}
@@ -296,6 +337,59 @@ export default function TallyForm({ info, canSave, demo }: { info: TallyFormInfo
           </Callout>
         </div>
       )}
+    </div>
+  );
+}
+
+/** What this company's Tally calls its stock groups and sales and purchase ledgers, so the words below can be matched to them. */
+function NamesFound({ names }: { names: Names }) {
+  const list = (title: string, items: string[]) =>
+    items.length > 0 && (
+      <p className="muted small">
+        <strong>{title}:</strong> {items.join(", ")}
+      </p>
+    );
+  return (
+    <div style={{ marginTop: 12 }}>
+      <p className="row-title">What your Tally calls things</p>
+      {list("Stock groups", names.stockGroups)}
+      {list("Sales ledgers", names.salesLedgers)}
+      {list("Purchase ledgers", names.purchaseLedgers)}
+      {!names.stockRead && <p className="muted small">Stock couldn&apos;t be read from this company, so there are no stock groups to show.</p>}
+    </div>
+  );
+}
+
+/**
+ * Tally has no "vehicle" or "spare part" of its own, only the names you gave your stock groups and ledgers. So the
+ * split is made by looking for these words in those names. Anything that matches none of them is shown as "Other".
+ */
+function WordsEditor({ words, onChange, disabled }: { words: WordBoxes; onChange: (w: WordBoxes) => void; disabled: boolean }) {
+  return (
+    <div className="keyform" style={{ marginTop: 8 }}>
+      <p className="muted small">
+        Tally has no &ldquo;vehicle&rdquo; or &ldquo;spare part&rdquo; of its own, only the names you gave your stock groups and
+        ledgers. This app sorts them by looking for these words in those names. Separate words with commas. Anything that matches none
+        is shown as &ldquo;{CATEGORY_LABELS.other}&rdquo;.
+      </p>
+      {KINDS.map((k) => (
+        <div key={k}>
+          <label htmlFor={`tally-words-${k}`} className="keyform-label" style={{ marginTop: 10 }}>
+            {CATEGORY_LABELS[k]}
+          </label>
+          <input
+            id={`tally-words-${k}`}
+            className="keyform-input"
+            type="text"
+            value={words[k]}
+            onChange={(e) => onChange({ ...words, [k]: e.target.value })}
+            autoComplete="off"
+            autoCapitalize="off"
+            spellCheck={false}
+            disabled={disabled}
+          />
+        </div>
+      ))}
     </div>
   );
 }

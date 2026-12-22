@@ -23,9 +23,13 @@ export const MOTORS = {
     ["Direct Expenses", ""],
     ["Indirect Expenses", ""],
     ["Indirect Incomes", ""],
+    ["Fixed Assets", ""],
+    ["Plant and Machinery", "Fixed Assets"],
   ],
   ledgers: [
     ["Cash", "Cash-in-Hand", -50000],
+    ["Workshop Equipment", "Plant and Machinery", -150000],
+    ["Showroom Building", "Fixed Assets", -2000000],
     ["HDFC Bank", "Bank Accounts", -1250000],
     ["Ravi Traders", "Sundry Debtors", -300000],
     ["Sharma & Sons", "Sundry Debtors", -150000],
@@ -41,9 +45,15 @@ export const MOTORS = {
     ["Interest Received", "Indirect Incomes", 10000],
     ["Old Dormant Ledger", "Sundry Debtors", 0],
   ],
+  // stock groups: [name, parent]; items: [name, stock group, opening value, closing value, quantity text]
+  stockGroups: [
+    ["Vehicles", ""],
+    ["Hatchbacks", "Vehicles"],
+    ["Spare Parts", ""],
+  ],
   stock: [
-    ["Swift Dzire", 800000, 1200000],
-    ["Brake Pads", 200000, 300000],
+    ["Swift Dzire", "Hatchbacks", 800000, 1200000, "3 Nos"],
+    ["Brake Pads", "Spare Parts", 200000, 300000, "1,200 Nos"],
   ],
 };
 
@@ -62,6 +72,7 @@ export const DEVELOPERS = {
     ["Construction Cost", "Direct Expenses", -5000000],
     ["Land", "Fixed Assets", -2500000],
   ],
+  stockGroups: [],
   stock: [], // a company with no inventory
 };
 
@@ -76,7 +87,7 @@ const unesc = (s) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quo
  *   convention  "dr-negative" (default), "dr-positive" (debits come as positive numbers) or "suffix" (1234.50 Dr / 99 Cr)
  *   utf16       answer in UTF-16LE with a byte-order mark, like some Tally versions
  *   mode        "ok" | "html" (a login page) | "error502" | "notfound" | "redirect" | "slow" | "huge"
- *   failStock / failGroups   make that one question fail with a Tally error
+ *   failStock / failGroups / failStockGroups   make that one question fail with a Tally error
  */
 export async function startFakeTally(options = {}) {
   const state = {
@@ -88,6 +99,7 @@ export async function startFakeTally(options = {}) {
     mode: options.mode ?? "ok",
     failStock: Boolean(options.failStock),
     failGroups: Boolean(options.failGroups),
+    failStockGroups: Boolean(options.failStockGroups),
   };
   const requests = []; // { company, id, type, from, to, headers, xml }
   let redirectTargetHits = 0;
@@ -138,7 +150,18 @@ export async function startFakeTally(options = {}) {
       if (state.failStock) return lineError("Stock item collection is not available");
       return envelope(
         company.stock
-          .map(([name, opening, closing]) => `<STOCKITEM NAME="${esc(name)}"><OPENINGVALUE TYPE="Amount">${opening.toFixed(2)}</OPENINGVALUE><CLOSINGVALUE TYPE="Amount">${closing.toFixed(2)}</CLOSINGVALUE></STOCKITEM>`)
+          .map(
+            ([name, group, opening, closing, quantity]) =>
+              `<STOCKITEM NAME="${esc(name)}"><PARENT TYPE="String">${group ? esc(group) : "&#4; Primary"}</PARENT><OPENINGVALUE TYPE="Amount">${opening.toFixed(2)}</OPENINGVALUE><CLOSINGVALUE TYPE="Amount">${closing.toFixed(2)}</CLOSINGVALUE><CLOSINGBALANCE TYPE="Quantity">${esc(quantity ?? "")}</CLOSINGBALANCE></STOCKITEM>`
+          )
+          .join("")
+      );
+    }
+    if (type === "StockGroup") {
+      if (state.failStockGroups) return lineError("Stock group collection is not available");
+      return envelope(
+        (company.stockGroups ?? [])
+          .map(([name, parent]) => `<STOCKGROUP NAME="${esc(name)}" RESERVEDNAME=""><PARENT TYPE="String">${parent ? esc(parent) : "&#4; Primary"}</PARENT></STOCKGROUP>`)
           .join("")
       );
     }
