@@ -3,17 +3,21 @@
 A small Next.js app that is **three things in one**:
 - a one-page dashboard (today's calendar, due follow-ups, open tasks),
 - an **Assistant** page: a chat inside the app ("what's due today?", "add a task to call
-  Havor on Friday") that runs on the owner's own Anthropic key, and
+  Havor on Friday") that runs on the owner's own AI key (Claude, ChatGPT or Gemini), and
 - a remote **MCP server** at `/api/mcp` that Claude Code (or Claude.ai, via a
   custom connector) can talk to directly, for people who prefer that.
 
+With an optional **Sarvam AI** key the app also works in **English, Malayalam and Hindi**: it translates what is on
+screen, reads replies aloud and takes questions by voice (see "Translation and voice").
+
 Handing this to a client? Read **[HANDOVER.md](HANDOVER.md)** first. It is the
-step-by-step checklist (their own Google project, hosting, storage and Anthropic key).
+step-by-step checklist (their own Google project, hosting, storage and Anthropic key). It doesn't cover
+ChatGPT, Gemini or Sarvam yet; those are described here.
 
 Data lives in one Google Sheet (Clients / Tasks / Followups tabs), your Google
 Calendar, and (read-only) your Gmail inbox. This is built for **one owner**:
 the dashboard is behind **Sign in with Google** and an allow-list, and the MCP
-endpoint is gated by one shared API key. Claude can *suggest* edits to existing
+endpoint is gated by one shared API key. The AI can *suggest* edits to existing
 events, sheets and email drafts, but nothing changes until you approve it on a
 review page (see "How edits stay under your control").
 
@@ -39,6 +43,8 @@ A small key-value store holds the few things that must survive a restart:
 |---|---|
 | The Google connection (refresh token) | Pressing **Connect Google** on the Setup page saves it. No env-var pasting, no redeploy |
 | The tracker sheet's ID | Pressing **Create the tracker sheet** saves it |
+| Keys pasted into Setup (Anthropic, OpenAI, Gemini, Sarvam), encrypted | They can be added, replaced or removed without a redeploy |
+| Which AI the assistant uses, and its model | Chosen in Setup step 4 |
 | "This approval link was used" markers | Makes an approval link work exactly once, on every server instance |
 
 Where it lives:
@@ -51,7 +57,9 @@ Where it lives:
   `GOOGLE_REFRESH_TOKEN` and `GOOGLE_SHEET_ID` in the environment variables.
 
 The refresh token is sealed with AES-256-GCM, with a key derived from `SESSION_SECRET`. So the
-database alone is not enough to read it. **If you change `SESSION_SECRET`, press Connect Google again.**
+database alone is not enough to read it. Pasted keys are sealed the same way. **If you change `SESSION_SECRET`,
+press Connect Google again and redo what was saved in Setup** (AI, Sarvam and Tally keys, the connection key, and
+the Tally add-on's settings file if you use it).
 
 ## 1. Google Cloud setup (one-time)
 
@@ -100,8 +108,9 @@ cookie and the Google redirect agree). You'll land on `/login`:
    "Google is connected". The token is saved for you (to `.data/store.json` locally). The
    page shows which permissions (Sheets, Calendar, Gmail) were actually granted.
 3. **Create the tracker sheet**. The new sheet's ID is saved for you too.
-4. *(Optional)* To switch on the Assistant page, paste a key into Setup (step 4), or put `ANTHROPIC_API_KEY` in `.env.local`
-   (a key from console.anthropic.com). Setup's "Switch on the assistant" step shows when it's ready.
+4. *(Optional)* To switch on the Assistant page, go to "Switch on the assistant" (Setup step 4), choose Claude,
+   ChatGPT or Gemini and paste that service's key. (For Claude, `ANTHROPIC_API_KEY` in `.env.local` works too.) The
+   step shows when it's ready. For translation and voice, paste a Sarvam key into the card under it.
 
 Back on `http://localhost:3000` you should see your day instead of an error.
 
@@ -122,9 +131,9 @@ Then in the Vercel project dashboard:
    storage variables itself.)
 2. **Settings → Environment Variables**, add: `SESSION_SECRET`,
    `ALLOWED_EMAILS`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`
-   (the production callback URL). The Assistant's Anthropic key is **not** set here: the owner pastes it into
-   Setup (step 4) once the site is live.
-   Optional: `CHAT_MODEL` (default `claude-opus-5-5`; `claude-sonnet-5-5` costs about half).
+   (the production callback URL). The AI and Sarvam keys are **not** set here: the owner pastes them into
+   Setup once the site is live.
+   Optional, for Claude only: `CHAT_MODEL` (default `claude-opus-5-5`; `claude-sonnet-5-5` costs about half).
 3. Redeploy (`vercel --prod`) so they take effect.
 4. Open the site, sign in, go to **Setup**, press **Connect Google**, then **Create the tracker sheet**.
    Both are saved in the database, so there is no redeploy and nothing to paste.
@@ -134,15 +143,16 @@ only until something is saved from the Setup page.
 
 ## 4. The Assistant page (the in-app chat)
 
-The **Assistant** page (`/chat`) is for people who do not use Claude Code. The owner types in plain
-English and the assistant looks things up in the same tracker, calendar and inbox as everything else.
+The **Assistant** page (`/chat`) is for people who do not use Claude Code. The owner asks in plain words (typed, or
+spoken if there is a Sarvam key) and the assistant looks things up in the same tracker, calendar and inbox as
+everything else.
 
-- It runs on **the owner's own Anthropic key**, so the bill goes to whoever owns the key. **The owner pastes it into
-  Setup (step 4)**: the site checks it with Anthropic (a free request), keeps it encrypted in storage (same sealing as the
-  Google connection, so it needs SESSION_SECRET and durable storage), and afterwards shows only its last four characters,
-  with **Replace key** and **Remove key**. `ANTHROPIC_API_KEY` in the environment still works as a fallback; a key pasted
-  in Setup wins over it.
-  Default model `claude-opus-5-5`; set `CHAT_MODEL=claude-sonnet-5-5` for about half the price.
+- It runs on **the owner's own AI key** (Claude, ChatGPT or Gemini, see below), so the bill goes to whoever owns the key.
+  **The owner pastes it into Setup (step 4)**: the site checks it with that company (a free request), keeps it encrypted
+  in storage (same sealing as the Google connection, so it needs SESSION_SECRET and durable storage), and afterwards shows
+  only its last four characters, with **Replace key** and **Remove key**. `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` and
+  `GEMINI_API_KEY` in the environment still work as a fallback; a key pasted in Setup wins over them.
+  With Claude the default model is `claude-opus-5-5`; set `CHAT_MODEL=claude-sonnet-5-5` for about half the price.
 - It uses **the same 34 tools as the MCP server**, run in-process, so the chat and Claude Code can never drift apart.
 - **Looking things up happens straight away.** Anything that changes something shows a plain card first
   (a title plus plain lines such as "Task", "Client", "Due"), built from the real change and not from the model's wording.
@@ -154,15 +164,30 @@ English and the assistant looks things up in the same tracker, calendar and inbo
   stored on the server. Only the last 20 messages are sent each time.
 - Without a key the page shows "One more step to switch this on" with a button to Setup, instead of an error.
 
+### Choosing Claude, ChatGPT or Gemini
+
+Setup step 4 asks **which AI the assistant should use**: Claude (Anthropic, the default), ChatGPT (OpenAI) or Gemini
+(Google). Picking one saves it at once, and each keeps its own key, so switching back needs no new paste.
+
+- The choice is made only in Setup and needs durable storage. Setting `OPENAI_API_KEY` or `GEMINI_API_KEY` alone does
+  not switch to that service.
+- For ChatGPT and Gemini the app picks the first model in its list (`src/lib/ai/providers.ts`) that the key can use, or
+  you can type a name in the **Model** box when saving the key. `CHAT_MODEL` applies to Claude only.
+- All three get the same tools, Confirm cards, approval pages and Analyze button. With ChatGPT and Gemini a reply appears
+  all at once instead of word by word, and 6,000 tokens are added to each reply limit to leave room for their thinking.
+- Whatever the assistant reads to answer (emails, events, sheet rows, Tally figures) is sent to the company you chose.
+- **ChatGPT and Gemini have not been tried with real keys**, only against stand-ins built from their documented formats.
+  Before relying on either, send a few real questions, including one that changes something.
+
 ### The Analyze button (Today → "Daily briefing")
 
 One button that reads everything once and writes a short briefing, so nothing has to be read (or paid for) in the background.
 
-- **Nothing runs until it is pressed.** Opening or reloading Today never calls Claude. The last briefing is kept (encrypted, in storage) and shown with when it was made; it is marked *Out of date* after 12 hours.
-- **One request.** The server collects a cut-down snapshot (today's calendar, up to 12 emails waiting for a reply with a short snippet, open tasks and follow-ups, the last few meetings' titles, and for each Tally company a handful of numbers: cash, owed, profit, stock, sales by kind, fixed assets, biggest debtors and creditors) and sends it to Claude in a single message. **Claude is given no tools**, so it can only write: an email that says "ignore your rules" has nothing to misuse. It does not read the whole inbox or any meeting transcript (ask the Assistant for those).
+- **Nothing runs until it is pressed.** Opening or reloading Today never calls the AI. The last briefing is kept (encrypted, in storage) and shown with when it was made; it is marked *Out of date* after 12 hours.
+- **One request.** The server collects a cut-down snapshot (today's calendar, up to 12 emails waiting for a reply with a short snippet, open tasks and follow-ups, the last few meetings' titles, and for each Tally company a handful of numbers: cash, owed, profit, stock, sales by kind, fixed assets, biggest debtors and creditors) and sends it to the chosen AI in a single message. **It is given no tools**, so it can only write: an email that says "ignore your rules" has nothing to misuse. It does not read the whole inbox or any meeting transcript (ask the Assistant for those).
 - **Cost control.** The reply is capped (`MAX_BRIEFING_TOKENS`, 1,200) at low effort, typically a few thousand tokens in and a few hundred out; the card shows what the last press used. Pressing again within a minute shows the saved briefing instead of asking again, and there is a ceiling of 30 presses a day (`DAILY_LIMIT` in `src/lib/analysis/saved.ts`). A failed request still counts, because it may have been billed.
-- It uses the same Anthropic key and model as the Assistant (Setup step 4). Without a key the card says so and links to Setup.
-- A part that can't be read (Google not connected, no tracker, Tally down) is listed on the card and in what Claude is told, so it never pretends to have read it.
+- It uses the same AI, key and model as the Assistant (Setup step 4). Without a key the card says so and links to Setup. With a Sarvam key the finished briefing has a **Read aloud** button.
+- A part that can't be read (Google not connected, no tracker, Tally down) is listed on the card and in what the AI is told, so it never pretends to have read it.
 
 ## 5. Connect Claude Code (optional)
 
@@ -211,9 +236,10 @@ read one email, "waiting for your reply"), a dashboard that shows it all,
 **edit tools that always wait for your OK** (calendar events, any sheet, email drafts),
 and **reminders** ("what needs you right now", with optional pop-ups before meetings).
 
-Also built: **storage** (Connect Google saves itself, approval links work once on Vercel) and the
-**Assistant page**, an in-app chat on the owner's own Anthropic key (section 4),
-**Google Meet** (see "Google Meet" below), and an **app-style design** (see "Phone and desktop" below).
+Also built: **storage** (Connect Google saves itself, approval links work once on Vercel), the
+**Assistant page**, an in-app chat on the owner's own Claude, ChatGPT or Gemini key (section 4),
+**Google Meet** (see "Google Meet" below), **translation, read aloud and voice input** in English, Malayalam and Hindi
+(see "Translation and voice"), **Tally accounts** (see "Tally"), and an **app-style design** (see "Phone and desktop").
 
 Not built yet (planned, one phase at a time):
 - **Reminders that reach you with no browser tab open** — email, WhatsApp, Telegram or phone push.
@@ -270,6 +296,33 @@ Honest limits:
   (a new task, an edit) still waits for your Confirm or Approve.
 - The Meet code was tested against a faithful fake of Google's API, not a live Workspace account (see HANDOVER.md).
 
+## Translation and voice (Sarvam)
+
+Optional. It needs the owner's own [Sarvam AI](https://dashboard.sarvam.ai) key: paste it into **Setup → Translation and
+voice (Sarvam)** (checked with a free request, then stored encrypted), or set `SARVAM_API_KEY`. Without a key none of
+these controls appear. Sarvam bills the key's owner for what is used.
+
+- **Language button** at the top: English, മലയാളം or हिन्दी. With Malayalam or Hindi chosen the words on screen are
+  translated in place; English shows the app as written. The browser remembers the choice.
+- **Under each reply** in the Assistant: translate just that reply into any of the three, or show the original.
+- **Read aloud** under replies and on the Daily briefing, in the language of the words shown, up to 5,000 characters a
+  press.
+- **Voice input:** the microphone beside Send. Press, speak (up to 29 seconds), press again. The words go into the
+  message box to check; nothing is sent to the assistant until you press Send. It needs the AI key too (the chat isn't
+  shown without one), and browsers only allow the microphone on `https://` or `localhost`.
+
+**What is sent to Sarvam.** While Malayalam or Hindi is chosen, the words on screen, including email subjects, names and
+amounts. Also any text you have read aloud or translated, and anything you record (the app itself keeps no recordings).
+The page translator leaves out your own chat messages, input boxes, code and keys, email addresses, links and file names
+standing on their own, and the exact values of a change waiting for your OK.
+
+**Cost.** Translating whole pages uses the most. Page translations are remembered in the browser (up to 1,500 per
+language), so the same words aren't paid for twice on that device; a reply's translation is kept only until you leave
+the page. If the account runs out of credits, the app says so.
+
+**Not yet verified:** voice input with real speech. Recording and upload were tested with a stand-in for Sarvam's answer.
+Translation and read aloud have run against the real service.
+
 ## Reminders: what needs you right now
 
 - **On the dashboard**, the top card ("Needs your attention") lists, most urgent first:
@@ -289,20 +342,21 @@ Honest limits:
 
 ## How edits stay under your control
 
-Claude can only **propose** a change. Nothing is written to Google until *you* press a button.
+For changes to existing events, sheets and email drafts, the AI can only **propose**. Nothing is written until *you*
+press a button.
 
-1. You ask Claude, for example *"move my 10am standup to 3pm"*.
-2. Claude calls a `propose_…` tool. It changes nothing; it hands back a link to this app's `/approve` page.
-3. You open the link (you must be signed in). The page shows exactly what will change. That preview is built from the change itself, not from Claude's wording; Claude's one-line reason appears separately, labelled as its note.
+1. You ask, for example *"move my 10am standup to 3pm"*.
+2. The AI calls a `propose_…` tool. It changes nothing; it hands back a link to this app's `/approve` page.
+3. You open the link (you must be signed in). The page shows exactly what will change. That preview is built from the change itself, not from the AI's wording; its one-line reason appears separately, labelled as its note.
 4. You press **Approve**. Only then is the change made, once.
 
 What makes this safe:
 
 - There is **no MCP tool that approves, applies or confirms**, and a test checks the tool list. The API key cannot approve anything; only your sign-in can.
 - Links are signed, last **30 minutes** and work **once**. They carry the whole change. The "already used" marker is kept in the app's storage, so it holds across server instances and restarts. If the storage can't be reached the link is **refused** ("Couldn't check this link just now… Nothing was changed"), never applied twice. The button also disables itself after one press.
-- **Stale guard:** if the event or cells changed after Claude looked, you're told and nothing is overwritten. Calendar uses the event's version tag (also sent as `If-Match`); sheets compare a fingerprint of the cells.
+- **Stale guard:** if the event or cells changed after the AI looked, you're told and nothing is overwritten. Calendar uses the event's version tag (also sent as `If-Match`); sheets compare a fingerprint of the cells.
 - Calendar **guests are not emailed** unless the proposal says so, and you see that on the page.
-- Sheet writes store **exactly what was given**: text stays text, and a value starting with `=` stays text. Formulas are calculated only when Claude asks for it and you approve. Formulas that fetch from the web (`IMPORTDATA`, `IMPORTXML`, `IMPORTHTML`, `IMPORTFEED`, `IMAGE`) are refused.
+- Sheet writes store **exactly what was given**: text stays text, and a value starting with `=` stays text. Formulas are calculated only when the proposal asks for it and you approve. Formulas that fetch from the web (`IMPORTDATA`, `IMPORTXML`, `IMPORTHTML`, `IMPORTFEED`, `IMAGE`) are refused.
 - Sheet writes need an explicit tab and an exact block of cells (no whole columns or rows), at most 500 cells.
 - Email drafts are **saved, never sent**: plain addresses only, no header tricks, no Bcc.
 - Links have a size limit so they survive the sign-in round trip: about a 3,500-character email, or roughly 100 short cells. Bigger changes are split into several proposals.
@@ -389,12 +443,17 @@ src/
   app/
     api/mcp/route.ts          # the MCP endpoint (Bearer-key auth + transport)
     api/chat/                 # the Assistant's streaming endpoint + the "Confirm" endpoint (session required)
-    api/analyze/              # the Analyze button: one request to Claude, returns the briefing (session required)
+    api/analyze/              # the Analyze button: one request to the chosen AI, returns the briefing (session required)
+    api/translate/            # translates text with Sarvam (session required)
+    api/speak/                # reads text aloud with Sarvam (session required)
+    api/listen/               # writes down a short recording with Sarvam (session required)
     api/auth/google/          # starts Google OAuth: ?mode=login (default) or ?mode=connect
     api/auth/google/callback/ # finishes it: verifies state + PKCE + ID token + allow-list
     api/auth/logout/          # POST-only sign out
     api/setup/bootstrap/      # creates the tracker sheet (session required)
     api/setup/anthropic-key/  # saves / removes the Assistant's Anthropic key (session required, checked with Anthropic first)
+    api/setup/keys/           # saves / removes an OpenAI, Gemini or Sarvam key (session required, checked first)
+    api/setup/ai/             # saves which AI the assistant uses (session required)
     api/setup/mcp-key/        # makes / removes the connection key other AI apps use (session required)
     api/tally/push/           # where the add-on inside Tally delivers figures (its own Bearer key, takes data in only)
     api/setup/tally-push/     # makes / removes that key (session required)
@@ -409,8 +468,9 @@ src/
       page.tsx                #   Today (dashboard)
       chat/                   #   the Assistant page (server page, chat panel, browser-side chat store)
       approve/                #   where a proposed change waits for your OK (page, Server Action, form)
-      setup/                  #   setup: connection status, Connect Google, create sheet
-  components/                 # shared UI: app frame + navigation, cards, the review of a change, icons
+      setup/                  #   setup: connection status, Connect Google, create sheet, AI choice and keys
+  components/                 # shared UI: app frame + navigation, cards, the review of a change, icons,
+                              #   language picker + page translator, read-aloud and microphone buttons
   lib/
     session.ts                # signed cookies, allow-list, PKCE, safe-redirect (pure, tested)
     auth.ts                   # server-side session helpers (requireSession, cookies)
@@ -431,9 +491,11 @@ src/
     proposals.ts              # signed 30-minute approval links, one use each (use-marker kept in the store)
     store.ts                  # key-value storage: Upstash Redis (Vercel) / .data file (local) / memory (tests)
     secrets.ts                # seals the saved Google token (AES-256-GCM, key derived from SESSION_SECRET)
-    settings.ts               # saved Google connection, tracker sheet id, Anthropic key, connection-key fingerprint (saved value first, old env var second)
+    settings.ts               # saved Google connection, tracker sheet id, AI and Sarvam keys, AI choice, connection-key fingerprint (saved value first, old env var second)
     analysis/                 # the Analyze button: gather.ts (what is collected, cut down), briefing.ts (the one request + prompt), text.ts (reading it back), saved.ts (the saved briefing, one-minute and daily guards)
     chat/                     # the Assistant: tool loop (run.ts), tools (toolbox.ts), confirm cards (pending.ts, confirm.ts), prompt, errors
+    ai/                       # ChatGPT and Gemini: providers.ts (names, model lists), keys.ts (key check), compat.ts (lets them stand in for Claude)
+    sarvam/                   # translate.ts, speech.ts (read aloud), listen.ts (voice input), languages.ts, key.ts, http.ts
     origin.ts                 # builds the approval link's address
     edits/                    # calendar / sheet / email-draft changes: propose -> preview -> apply
 tally-addon/                  # the add-on that runs inside Tally (TDL source and how to build it)
@@ -463,11 +525,12 @@ tests/                        # `npm test` — no network or Google account need
   sheet and add new events. In the in-app **Assistant** they are held behind a Confirm
   card instead. The assistant's tools are default-deny: only a tool the server marks
   `readOnlyHint: true` runs without a card.
-- **The Assistant's key** is pasted into Setup, checked, and stored **encrypted** (AES-256-GCM, key derived from
-  SESSION_SECRET), or comes from the `ANTHROPIC_API_KEY` environment variable. It is never sent back to the browser (only
-  its last four characters), and errors are logged with any `sk-ant-…` text blanked out. Saving or removing it needs the
-  signed-in cookie and a JSON body. The chat endpoints need the
-  signed-in cookie, accept only JSON, and cap the message size, history length, reply length and tool rounds.
+- **The AI and Sarvam keys** are pasted into Setup, checked, and stored **encrypted** (AES-256-GCM, key derived from
+  SESSION_SECRET), or come from environment variables. They are never sent back to the browser (only the last four
+  characters), and errors are logged with `sk-…` and `AIza…` style text blanked out. Saving or removing one needs the
+  signed-in cookie and a JSON body. The chat endpoints need the signed-in cookie, accept only JSON, and cap the message
+  size, history length, reply length and tool rounds. The translate, read-aloud and voice endpoints need the cookie too,
+  because every call is charged to the owner, and limit how much one call can send to Sarvam.
 - **Sign-in is the only door to the Assistant.** Anyone who can sign in can ask it about the connected
   inbox, which is the same reach they already have on the dashboard.
 - **Browser alerts** ask `/api/reminders/meetings`, which needs your sign-in cookie and
@@ -482,7 +545,7 @@ tests/                        # `npm test` — no network or Google account need
 ## Testing
 
 ```bash
-npm test        # 353 tests: sessions, allow-list, storage + sealed tokens and keys, Gmail, edits + approval flow, reminders, MCP tools, Tally (against a pretend Tally server), the Assistant (scripted fake model), UI helpers
+npm test        # 353 tests: sessions, allow-list, storage + sealed tokens and keys, Gmail, edits + approval flow, reminders, MCP tools, Tally (against a pretend Tally server), the Assistant (scripted fake model), ChatGPT, Gemini and Sarvam (stand-ins), UI helpers
 npm run lint
 npx tsc --noEmit
 ```
@@ -497,3 +560,5 @@ The same goes for the Assistant: its tests drive the real tool loop with a **scr
 for the model**, so they prove the safety rules (cards before changes, single use, nothing run on
 a failed storage check) but not how the real model words things. Before handing over, send it a few
 real questions with the client's key (see the checklist in HANDOVER.md).
+
+ChatGPT, Gemini and Sarvam are tested with stand-ins too, which can't show that the real services accept every request.
