@@ -40,7 +40,7 @@ test("all Gmail tools are registered, read-only, and the old tools are untouched
     assert.ok(names.includes(n), `${n} (Phase 2) is registered`);
   }
   assert.ok(names.includes("get_reminders"), "get_reminders (Phase 3) is registered");
-  assert.equal(names.length, 28); // 16 from phases 0-1, 9 editing tools (phase 2), 1 reminders tool (phase 3), 2 Meet tools
+  assert.equal(names.length, 31); // 16 from phases 0-1, 9 editing tools (phase 2), 1 reminders tool (phase 3), 2 Meet tools, 3 Tally tools
 });
 
 test("daily_summary now includes the inbox: unread count plus emails waiting on you", async () => {

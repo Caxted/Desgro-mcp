@@ -6,6 +6,7 @@
  */
 import { GoogleConnectionError } from "@/lib/google-errors";
 import type { ConnectionStatus } from "@/lib/google";
+import { TallyError } from "@/lib/tally/errors";
 
 export type ProblemArea = "calendar" | "inbox" | "tracker" | "drafts" | "meet";
 
@@ -75,6 +76,28 @@ export function problemFromStatus(status: Exclude<ConnectionStatus, { state: "co
         details: status.message,
       };
   }
+}
+
+/** A Tally problem for a card. TallyError messages are already plain English, so they are the body. */
+export function problemFromTally(error: unknown): Problem {
+  const code = error instanceof TallyError ? error.code : null;
+  if (code === "not_connected") {
+    return {
+      kind: "not_connected",
+      tone: "info",
+      title: "Connect Tally",
+      body: "Connect your accounts and their figures show up here.",
+      action: { label: "Open setup", href: "/setup#tally" },
+    };
+  }
+  return {
+    kind: "other",
+    tone: "warn",
+    title: "Couldn't read Tally",
+    body: error instanceof TallyError ? error.message : "Tally didn't answer as expected. Try again in a minute.",
+    action: { label: "Check the connection", href: "/setup#tally" },
+    details: error instanceof Error && !(error instanceof TallyError) ? error.message.slice(0, 400) : undefined,
+  };
 }
 
 export function problemFrom(error: unknown, area: ProblemArea): Problem {

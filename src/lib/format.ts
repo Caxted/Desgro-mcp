@@ -147,3 +147,9 @@ export function waiting(days: number): string {
   if (days <= 0) return "today";
   return `${days} day${days === 1 ? "" : "s"}`;
 }
+
+/** Money for the dashboard: whole rupees in Indian grouping (₹12,34,567). A minus sign marks the unusual side. */
+export function rupees(n: number): string {
+  const whole = Math.round(Math.abs(n));
+  return `${n < 0 && whole > 0 ? "\u2212" : ""}\u20B9${whole.toLocaleString("en-IN")}`;
+}

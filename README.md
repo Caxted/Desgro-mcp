@@ -143,7 +143,7 @@ English and the assistant looks things up in the same tracker, calendar and inbo
   with **Replace key** and **Remove key**. `ANTHROPIC_API_KEY` in the environment still works as a fallback; a key pasted
   in Setup wins over it.
   Default model `claude-opus-5-5`; set `CHAT_MODEL=claude-sonnet-5-5` for about half the price.
-- It uses **the same 28 tools as the MCP server**, run in-process, so the chat and Claude Code can never drift apart.
+- It uses **the same 31 tools as the MCP server**, run in-process, so the chat and Claude Code can never drift apart.
 - **Looking things up happens straight away.** Anything that changes something shows a plain card first
   (a title plus plain lines such as "Task", "Client", "Due"), built from the real change and not from the model's wording.
   Nothing happens until the owner presses **Confirm** (or **Not now** to drop it). A card works once and expires after 30 minutes.
@@ -195,7 +195,7 @@ sign-in, it can't connect to this server yet. Claude Code is the supported path 
 
 ## What's here / what's not
 
-Built: the MCP server and its 28 tools (see below), Sheets + Calendar wiring,
+Built: the MCP server and its 31 tools (see below), Sheets + Calendar wiring,
 **Sign in with Google** with an allow-list, **read-only Gmail** (inbox, search,
 read one email, "waiting for your reply"), a dashboard that shows it all,
 **edit tools that always wait for your OK** (calendar events, any sheet, email drafts),
@@ -297,6 +297,26 @@ What makes this safe:
 - Email drafts are **saved, never sent**: plain addresses only, no header tricks, no Bcc.
 - Links have a size limit so they survive the sign-in round trip: about a 3,500-character email, or roughly 100 short cells. Bigger changes are split into several proposals.
 
+## Tally (the company's accounts)
+
+For a client who keeps their books in Tally. **Read-only**: every request this app sends is an *Export*; there is no code path that imports, edits or deletes anything in Tally.
+
+**How it reaches Tally.** Tally has no cloud API, logins or API keys of its own. TallyPrime runs on a computer in the office and, with its HTTP server switched on, answers XML on a port (9000 by default). To reach that from a website, whoever looks after the computer puts a tunnel or gateway in front of it (Tally's own documentation describes this and says the authentication has to come from that gateway, for example a Bearer token). In **Setup → Connect your accounts (Tally)** paste:
+
+- the **address** (the tunnel/gateway address, or `http://host:9000` on the same network),
+- the **gateway key**, if there is one (sent as `Authorization: Bearer <key>`, or raw in another header you name under *More options*). It is saved sealed, like the Anthropic key, and never shown again,
+- then **Check connection**: it lists the companies Tally has open and shows a few real balances, then **Save**.
+
+For trying it on your own computer you can use `TALLY_URL`, `TALLY_API_KEY`, `TALLY_COMPANIES` (comma-separated exact names), `TALLY_KEY_HEADER` and `TALLY_DEBIT_IS_POSITIVE=1` instead. A connection saved in Setup wins over them.
+
+**What it gives (phase 1).** Per company: ledger balances (any group, biggest first, with group totals) and a profit and loss for the financial year so far (1 April), plus a card per company on **Today** (cash and bank, customers owe you, you owe suppliers, sales, profit or loss) and an `accounts` section in `daily_summary`. Tools: `tally_companies`, `tally_ledger_balances`, `tally_profit_and_loss`. Not built yet (next phases): stock (vehicles vs spares), sales and purchases split by vehicle / spare / service, fixed assets, receipts and payments.
+
+**How the figures are worked out.** Tally is asked for three plain lists (ledgers with closing balance, group tree, stock values) and everything else is computed here: gross = sales + direct income + closing stock − opening stock − purchases − direct expenses; net = gross + indirect income − indirect expenses. Only Tally's standard groups are counted (Sales Accounts, Purchase Accounts, Direct/Indirect Incomes, Direct/Indirect Expenses). If stock or the group tree can't be read, the answer carries a **warning** (shown on the card and repeated by the assistant) instead of quietly leaving it out.
+
+**Debit and credit.** Tally's documentation does not state whether a debit balance is exported as a negative number. The app assumes it is (credit positive), accepts `1234.50 Dr` / `500 Cr` text either way, and has a **sign setting** (*More options → Debit balances come as positive numbers*). The Check step shows real balances with Dr/Cr so a person can compare them with TallyPrime; if sales and purchases both come out on the unusual side the answer says debit and credit may be swapped.
+
+**Never run against a real Tally yet.** It is tested against a pretend Tally (`tests/support/fake-tally.mjs`, a real HTTP server built from Tally's documented request/response shapes and known quirks such as `&#4; Primary` and UTF-16 answers), end to end through a production build, the real API routes and a real MCP client. The first connection to the client's real Tally is therefore the real test: see HANDOVER.md section F.
+
 ## Tools exposed over MCP
 
 | Tool | What it does |
@@ -319,6 +339,9 @@ What makes this safe:
 | `create_calendar_event` | New Calendar event. Set `add_meet_link` for a Google Meet video call; its link comes back as `meet_link` |
 | `list_recent_meetings` | Past Google Meet calls from the last N days: title (from the calendar when it can be matched), when, how long, whether a transcript exists. Needs the optional "Meeting notes" permission *(read-only)* |
 | `get_meeting_transcript` | What was said in one past call, as `[minutes:seconds] Name: words` lines, read in parts for long meetings. Says so plainly if there is no transcript *(read-only)* |
+| `tally_companies` | The Tally companies this app reads, by exact name *(read-only)* |
+| `tally_ledger_balances` | A Tally company's ledgers with Dr/Cr balances, biggest first, plus group totals; filter by `group` or `search`, as on a date *(read-only)* |
+| `tally_profit_and_loss` | A Tally company's profit and loss for the financial year so far: sales, purchases, expenses, stock, gross and net result, with warnings *(read-only)* |
 | `get_reminders` | What needs attention right now, most urgent first: meetings about to start, overdue / due-today tasks and follow-ups, emails waiting 2+ days. Items have stable ids *(read-only)* |
 | `get_calendar_event` | One event in full: description, location, guests, whether it repeats *(read-only)* |
 | `propose_calendar_update` | Propose a new title, time, description or location for an event. Returns an approval link; **changes nothing** |
@@ -344,6 +367,7 @@ src/
     api/setup/bootstrap/      # creates the tracker sheet (session required)
     api/setup/anthropic-key/  # saves / removes the Assistant's Anthropic key (session required, checked with Anthropic first)
     api/setup/mcp-key/        # makes / removes the connection key other AI apps use (session required)
+    api/setup/tally/          # checks / saves / removes the Tally connection (session required; read-only toward Tally)
     api/reminders/meetings/   # what the browser's meeting alerts ask once a minute (session required)
     login/page.tsx            # "Sign in with Google"
     manifest.ts               # the "install as an app" file (name, colours, icons)
@@ -369,6 +393,7 @@ src/
     calendar.ts               # Calendar read/create helpers
     mcp-server.ts             # tool registrations
     mcp-edit-tools.ts         # the nine editing tools (propose, never apply)
+    tally/                    # the Tally connector: xml.ts (forgiving reader), amounts.ts (Dr/Cr), client.ts (HTTP, key, safety), requests.ts, books.ts (the figures), service.ts (company choice + 1-minute cache)
     reminders.ts              # the rules for "what needs you right now" (pure, tested)
     reminders-source.ts       # gathers the inputs from Calendar / Sheets / Gmail for the MCP tool
     proposals.ts              # signed 30-minute approval links, one use each (use-marker kept in the store)
@@ -423,7 +448,7 @@ tests/                        # `npm test` — no network or Google account need
 ## Testing
 
 ```bash
-npm test        # 255 tests: sessions, allow-list, storage + sealed tokens and keys, Gmail, edits + approval flow, reminders, MCP tools, the Assistant (scripted fake model), UI helpers
+npm test        # 281 tests: sessions, allow-list, storage + sealed tokens and keys, Gmail, edits + approval flow, reminders, MCP tools, Tally (against a pretend Tally server), the Assistant (scripted fake model), UI helpers
 npm run lint
 npx tsc --noEmit
 ```

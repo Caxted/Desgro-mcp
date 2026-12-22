@@ -135,6 +135,7 @@ const PATHS = {
       <path d="m10 8-4 4 4 4M6 12h9" />
     </>
   ),
+  rupee: <path d="M7 5h10M7 9.5h10M7 5c6.5 0 6.5 8.5 0 8.5l8 6" />,
   sliders: (
     <>
       <path d="M4 7h9M17 7h3M4 17h3M11 17h9" />

@@ -2,13 +2,15 @@ import { createHmac, randomBytes } from "node:crypto";
 import { openSecret, sealSecret } from "@/lib/secrets";
 import { getStore, storeIsDurable } from "@/lib/store";
 import { safeEqual, usableSecret } from "@/lib/session";
+import type { TallyConnection } from "@/lib/tally/types";
 
 /**
  * The things the owner sets up by clicking, not by editing files:
  *   - the Google connection (a refresh token), saved by "Connect Google",
  *   - the tracker spreadsheet's ID, saved by "Create the tracker sheet",
  *   - the assistant's Anthropic key, pasted into Setup (step 3) and kept sealed like the Google token,
- *   - the connection key for other AI apps (Claude Code and friends), created in Setup and kept only as a fingerprint.
+ *   - the connection key for other AI apps (Claude Code and friends), created in Setup and kept only as a fingerprint,
+ *   - the Tally connection (the company's accounts): its address, the gateway key if there is one, and which companies to read.
  *
  * Where each one is read from: what was saved by clicking comes first; the older environment variables
  * (GOOGLE_REFRESH_TOKEN, GOOGLE_SHEET_ID, ANTHROPIC_API_KEY, MCP_API_KEY) still work as a fallback, so existing setups keep working.
@@ -20,6 +22,7 @@ const TOKEN_KEY = "google:refresh_token";
 const SHEET_KEY = "tracker:sheet_id";
 const ANTHROPIC_KEY = "anthropic:api_key";
 const MCP_KEY = "mcp:connection_key";
+const TALLY_KEY = "tally:connection";
 
 // A short in-process cache, so a page that makes a dozen Google calls doesn't make a dozen storage calls.
 const CACHE_MS = 15_000;
@@ -208,6 +211,100 @@ export async function checkMcpToken(token: string): Promise<"ok" | "bad" | "off"
   const fromEnv = process.env.MCP_API_KEY?.trim();
   if (!fromEnv) return "off";
   return token && safeEqual(token, fromEnv) ? "ok" : "bad";
+}
+
+// ---------- Tally (the accounts) ----------
+
+/**
+ * How to reach Tally: its address, the key for the gateway in front of it (if there is one), the sign setting and
+ * which companies to read. All of it is kept in one sealed value, because the address of a client's accounts
+ * server is not something to leave readable in a storage dashboard.
+ */
+function readTallyConnection(json: string | null): TallyConnection | null {
+  if (!json) return null;
+  try {
+    const p = JSON.parse(json) as Partial<TallyConnection>;
+    if (typeof p.url !== "string" || !p.url || !Array.isArray(p.companies)) return null;
+    return {
+      url: p.url,
+      key: typeof p.key === "string" && p.key ? p.key : null,
+      keyHeader: typeof p.keyHeader === "string" && p.keyHeader ? p.keyHeader : "Authorization",
+      debitIsNegative: p.debitIsNegative !== false,
+      companies: p.companies.filter((c): c is string => typeof c === "string" && c.trim() !== ""),
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function loadSavedTally(): Promise<string | null> {
+  const key = secret();
+  if (!key) return null;
+  const sealed = await getStore().get(TALLY_KEY);
+  return sealed ? openSecret(sealed, key) : null; // null if SESSION_SECRET changed: the owner connects Tally again
+}
+
+/** The same thing from the environment (TALLY_URL, TALLY_API_KEY, TALLY_COMPANIES...), for trying it out on your own computer. */
+function tallyFromEnv(): string | undefined {
+  const url = process.env.TALLY_URL?.trim();
+  if (!url) return undefined;
+  return JSON.stringify({
+    url,
+    key: process.env.TALLY_API_KEY?.trim() || null,
+    keyHeader: process.env.TALLY_KEY_HEADER?.trim() || "Authorization",
+    debitIsNegative: process.env.TALLY_DEBIT_IS_POSITIVE !== "1",
+    companies: (process.env.TALLY_COMPANIES ?? "").split(",").map((c) => c.trim()).filter(Boolean),
+  });
+}
+
+/** The Tally connection saved from Setup, else the TALLY_* variables, else null (Tally isn't connected). */
+export async function getTallyConnection(): Promise<TallyConnection | null> {
+  return readTallyConnection(await savedOrEnv(TALLY_KEY, loadSavedTally, tallyFromEnv()));
+}
+
+export async function saveTallyConnection(conn: TallyConnection): Promise<void> {
+  const key = secret();
+  if (!key || !storeIsDurable()) throw new Error("There is nowhere safe to save the Tally connection on this server yet.");
+  await getStore().set(TALLY_KEY, sealSecret(JSON.stringify(conn), key));
+  forgetSettingsCache();
+}
+
+/** Forgets the connection saved in Setup. One set by the TALLY_* variables is not touched. */
+export async function removeTallyConnection(): Promise<void> {
+  await getStore().del(TALLY_KEY);
+  forgetSettingsCache();
+}
+
+export type TallyInfo = {
+  source: "saved" | "env";
+  host: string;
+  hasKey: boolean;
+  keyHint: string | null;
+  keyHeader: string;
+  debitIsNegative: boolean;
+  companies: string[];
+};
+
+/** What Setup shows about the connection: never the key, only the end of it, and the address without any path. */
+export async function tallyInfo(): Promise<TallyInfo | null> {
+  const saved = readTallyConnection(await cached(TALLY_KEY, loadSavedTally).catch(() => null));
+  const conn = saved ?? readTallyConnection(tallyFromEnv() ?? null);
+  if (!conn) return null;
+  let host = conn.url;
+  try {
+    host = new URL(conn.url).host;
+  } catch {
+    /* show it as typed */
+  }
+  return {
+    source: saved ? "saved" : "env",
+    host,
+    hasKey: conn.key !== null,
+    keyHint: conn.key ? keyHint(conn.key) : null,
+    keyHeader: conn.keyHeader,
+    debitIsNegative: conn.debitIsNegative,
+    companies: conn.companies,
+  };
 }
 
 /** What people see when the tracker sheet hasn't been created yet. Wording is matched in problems.ts. */
