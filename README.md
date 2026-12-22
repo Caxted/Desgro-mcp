@@ -482,7 +482,7 @@ tests/                        # `npm test` — no network or Google account need
 ## Testing
 
 ```bash
-npm test        # 334 tests: sessions, allow-list, storage + sealed tokens and keys, Gmail, edits + approval flow, reminders, MCP tools, Tally (against a pretend Tally server), the Assistant (scripted fake model), UI helpers
+npm test        # 353 tests: sessions, allow-list, storage + sealed tokens and keys, Gmail, edits + approval flow, reminders, MCP tools, Tally (against a pretend Tally server), the Assistant (scripted fake model), UI helpers
 npm run lint
 npx tsc --noEmit
 ```

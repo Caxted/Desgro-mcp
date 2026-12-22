@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Icon } from "@/components/icons";
+import MicButton from "@/components/mic-button";
 import {
   MAX_QUESTION_CHARS,
   chatStore,
@@ -13,6 +14,7 @@ import {
   type Card,
   type UiMessage,
 } from "./chat-store";
+import TranslatableText from "./translation";
 
 const SUGGESTIONS = [
   "What's on my plate today?",
@@ -21,7 +23,7 @@ const SUGGESTIONS = [
   "Which follow-ups are due?",
 ];
 
-export default function ChatPanel({ initialQuestion }: { initialQuestion: string }) {
+export default function ChatPanel({ initialQuestion, voice }: { initialQuestion: string; voice: boolean }) {
   const { messages, busy, status } = useSyncExternalStore(chatStore.subscribe, chatStore.getSnapshot, chatStore.getServerSnapshot);
   const [draft, setDraft] = useState(initialQuestion);
   const box = useRef<HTMLTextAreaElement>(null);
@@ -37,6 +39,16 @@ export default function ChatPanel({ initialQuestion }: { initialQuestion: string
     if (!el) return;
     el.style.height = "auto";
     el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
+  }
+
+  /** Spoken words go into the box, after anything already typed, to be checked before sending. */
+  function heard(text: string) {
+    setDraft((d) => (d.trim() ? `${d.trimEnd()} ${text}` : text).slice(0, MAX_QUESTION_CHARS));
+    requestAnimationFrame(() => {
+      grow();
+      // With a keyboard, Enter should send it. On a phone, don't throw the on-screen keyboard up.
+      if (window.matchMedia("(pointer: fine)").matches) box.current?.focus();
+    });
   }
 
   function submit(text: string) {
@@ -74,7 +86,7 @@ export default function ChatPanel({ initialQuestion }: { initialQuestion: string
         )}
 
         {messages.map((m, i) => (
-          <Message key={m.id} m={m} last={i === messages.length - 1} busy={busy} />
+          <Message key={m.id} m={m} last={i === messages.length - 1} busy={busy} voice={voice} />
         ))}
 
         {showThinking && (
@@ -121,6 +133,7 @@ export default function ChatPanel({ initialQuestion }: { initialQuestion: string
             }
           }}
         />
+        {voice && <MicButton onText={heard} />}
         {busy ? (
           <button type="button" className="btn btn-secondary" onClick={stop}>
             Stop
@@ -147,18 +160,26 @@ export default function ChatPanel({ initialQuestion }: { initialQuestion: string
   );
 }
 
-function Message({ m, last, busy }: { m: UiMessage; last: boolean; busy: boolean }) {
+function Message({ m, last, busy, voice }: { m: UiMessage; last: boolean; busy: boolean; voice: boolean }) {
   if (m.role === "user") {
     return (
       <div className="msg msg-user">
-        <p>{m.text}</p>
+        <p translate="no">{m.text}</p>
       </div>
     );
   }
   const writing = last && busy;
   return (
     <div className="msg msg-bot">
-      {m.text && <p className="msg-text">{m.text}</p>}
+      {m.text &&
+        (voice && !writing ? (
+          <TranslatableText text={m.text} />
+        ) : (
+          // While it is still being written it is left alone, so half a sentence is never sent off to be translated.
+          <p className="msg-text" translate={writing ? "no" : undefined}>
+            {m.text}
+          </p>
+        ))}
       {m.cards.map((c) => (c.kind === "approval" ? <ApprovalCard key={c.id} c={c} /> : <PendingCard key={c.id} c={c} />))}
       {m.error && (
         <p className="msg-error" role="alert">
@@ -182,7 +203,7 @@ function ApprovalCard({ c }: { c: Extract<Card, { kind: "approval" }> }) {
           {c.changes.map((x, i) => (
             <div key={i}>
               <dt>{x.field}</dt>
-              <dd>
+              <dd translate="no">
                 {x.from ? <span className="was">{x.from}</span> : null}
                 {x.from && x.to ? " → " : null}
                 {x.to}
@@ -217,7 +238,7 @@ function PendingCard({ c }: { c: Extract<Card, { kind: "pending" }> }) {
         {c.lines.map((l, i) => (
           <div key={i}>
             <dt>{l.label}</dt>
-            <dd>{l.value}</dd>
+            <dd translate="no">{l.value}</dd>
           </div>
         ))}
       </dl>

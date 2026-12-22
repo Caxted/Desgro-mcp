@@ -5,14 +5,28 @@ import { appUrl, requireSession } from "@/lib/auth";
 import { chatConfigured } from "@/lib/chat/config";
 import { loadStatus, trackerConfigured } from "@/lib/dashboard-data";
 import { shortDate } from "@/lib/format";
-import { anthropicKeyInfo, canSaveConnection, getPushWords, mcpKeyInfo, pushKeyInfo, pushProblem, tallyInfo } from "@/lib/settings";
+import { MODEL_PREFERENCES, PROVIDER_INFO } from "@/lib/ai/providers";
+import {
+  anthropicKeyInfo,
+  canSaveConnection,
+  getProvider,
+  getPushWords,
+  getSavedModel,
+  mcpKeyInfo,
+  pushKeyInfo,
+  pushProblem,
+  serviceKeyInfo,
+  tallyInfo,
+} from "@/lib/settings";
 import { storeSummary } from "@/lib/store";
 import { connectExtraHref, problemFromStatus } from "@/lib/problems";
 import { missingCore } from "@/lib/scopes";
 import { pushedCompanies, staleWarning } from "@/lib/tally/push";
+import AiChooser from "./ai-chooser";
 import AssistantKeyForm from "./assistant-key-form";
 import BootstrapButton from "./bootstrap-button";
 import McpKeyForm from "./mcp-key-form";
+import ServiceKeyForm from "./service-key-form";
 import TallyForm, { TallyWords } from "./tally-form";
 import TallyPushForm, { type TallyPushInfo } from "./tally-push-form";
 
@@ -36,7 +50,11 @@ export default async function SetupPage({
   const trackerReady = await trackerConfigured();
   // In sample mode this step shows its empty state, so nothing about the real key appears next to sample data.
   const assistantReady = !demo && (await chatConfigured());
-  const keyInfo = demo ? null : await anthropicKeyInfo();
+  const provider = await getProvider();
+  const ai = PROVIDER_INFO[provider];
+  const keyInfo = demo ? null : provider === "anthropic" ? await anthropicKeyInfo() : await serviceKeyInfo(provider);
+  const model = demo || provider === "anthropic" ? null : ((await getSavedModel(provider)) ?? MODEL_PREFERENCES[provider][0]);
+  const sarvam = demo ? null : await serviceKeyInfo("sarvam");
   const storage = storeSummary();
   const mcpUrl = appUrl("/api/mcp").toString();
   const mcpInfo = demo ? null : await mcpKeyInfo();
@@ -234,10 +252,45 @@ export default async function SetupPage({
         <p className="muted">
           {assistantReady
             ? "Ask it about your day in your own words, or ask it to add a task or a meeting. It always shows you what it is about to do and waits for your OK."
-            : "The assistant is the chat page where you ask questions and give instructions. It runs on your own Anthropic account, so Anthropic bills you directly for what you use. Paste your key once, here."}
+            : `The assistant is the chat page where you ask questions and give instructions. It runs on your own ${ai.company} account, so ${ai.company} bills you directly for what you use. Paste your key once, here.`}
         </p>
-        <AssistantKeyForm source={keyInfo?.source ?? null} hint={keyInfo?.hint ?? null} canSave={canSaveConnection()} demo={demo} />
+        <AiChooser current={provider} disabled={demo || !storage.durable} />
+        {provider === "anthropic" ? (
+          <AssistantKeyForm source={keyInfo?.source ?? null} hint={keyInfo?.hint ?? null} canSave={canSaveConnection()} demo={demo} />
+        ) : (
+          <ServiceKeyForm
+            key={provider}
+            service={provider}
+            company={ai.company}
+            keysUrl={ai.keysUrl}
+            placeholder={ai.placeholder}
+            source={keyInfo?.source ?? null}
+            hint={keyInfo?.hint ?? null}
+            model={keyInfo ? model : null}
+            canSave={canSaveConnection()}
+            demo={demo}
+          />
+        )}
       </Step>
+
+      {/* ---------- optional: translation and voice ---------- */}
+      <Card id="voice" title="Translation and voice (Sarvam)" icon="globe" aside={sarvam ? <Pill tone="ok">Ready</Pill> : <Pill>Optional</Pill>}>
+        <p className="muted">
+          Adds a language button at the top (English, Malayalam, Hindi), &ldquo;Read aloud&rdquo; under the assistant&apos;s replies and a
+          microphone for asking by voice. While Malayalam or Hindi is chosen, the words on screen, including email subjects, names and
+          amounts, are sent to Sarvam to be translated. What you record is sent to Sarvam to be written down.
+        </p>
+        <ServiceKeyForm
+          service="sarvam"
+          company="Sarvam"
+          keysUrl="https://dashboard.sarvam.ai"
+          placeholder="sk_…"
+          source={sarvam?.source ?? null}
+          hint={sarvam?.hint ?? null}
+          canSave={canSaveConnection()}
+          demo={demo}
+        />
+      </Card>
 
       {/* ---------- optional: other AI apps ---------- */}
       <Card id="connect" title="Connect other AI apps" icon="plug" aside={<Pill>Optional</Pill>}>

@@ -70,7 +70,7 @@ export default async function ApprovePage({
         <p className="sub">{preview.summary}</p>
       </header>
 
-      <section className="card" aria-label="Review this change">
+      <section className="card" aria-label="Review this change" translate="no">
         <div className="card-head">
           <span className="card-icon">
             <Icon name={HEADER_ICON[preview.action]} />

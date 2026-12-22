@@ -20,6 +20,8 @@ import { Icon } from "@/components/icons";
 import { requireSession, sessionSecret } from "@/lib/auth";
 import { loadBriefing } from "@/lib/analysis/saved";
 import { chatConfigured } from "@/lib/chat/config";
+import { PROVIDER_INFO } from "@/lib/ai/providers";
+import { getProvider, getServiceKey } from "@/lib/settings";
 import { todayIST } from "@/lib/dates";
 import { demoBriefing, demoNow } from "@/lib/demo-data";
 import type { RowWithClient } from "@/lib/domain";
@@ -158,8 +160,13 @@ async function BriefingSection({ demo }: { demo: boolean }) {
   if (demo) return <BriefingCard initial={demoBriefing()} configured={false} demo />;
   const secret = sessionSecret();
   // Both are quick reads of saved settings. If either can't be read the card still shows, without a saved briefing.
-  const [configured, saved] = await Promise.all([chatConfigured(), secret ? loadBriefing(secret).catch(() => null) : null]);
-  return <BriefingCard initial={saved ?? null} configured={configured} demo={false} />;
+  const [configured, saved, provider, sarvam] = await Promise.all([
+    chatConfigured(),
+    secret ? loadBriefing(secret).catch(() => null) : null,
+    getProvider(),
+    getServiceKey("sarvam").catch(() => null),
+  ]);
+  return <BriefingCard initial={saved ?? null} configured={configured} demo={false} ai={PROVIDER_INFO[provider]} voice={Boolean(sarvam)} />;
 }
 
 // ---------- the row of numbers under the greeting ----------

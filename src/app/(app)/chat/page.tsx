@@ -2,6 +2,8 @@ import { Icon, type IconName } from "@/components/icons";
 import { Card, LinkButton } from "@/components/ui";
 import { requireSession } from "@/lib/auth";
 import { chatConfigured } from "@/lib/chat/config";
+import { PROVIDER_INFO } from "@/lib/ai/providers";
+import { getProvider, getServiceKey } from "@/lib/settings";
 import ChatPanel from "./chat-panel";
 
 export const dynamic = "force-dynamic";
@@ -24,6 +26,8 @@ export default async function ChatPage({
   await requireSession("/chat");
   const { q } = await searchParams;
   const prefill = typeof q === "string" ? q.slice(0, 300) : "";
+  const voice = Boolean(await getServiceKey("sarvam").catch(() => null));
+  const { company } = PROVIDER_INFO[await getProvider()];
 
   return (
     <div className="page page-chat">
@@ -37,11 +41,11 @@ export default async function ChatPage({
       <div className="chat-layout">
         <div className="chat-main">
           {(await chatConfigured()) ? (
-            <ChatPanel initialQuestion={prefill} />
+            <ChatPanel initialQuestion={prefill} voice={voice} />
           ) : (
             <Card title="One more step to switch this on" icon="sparkle">
               <p className="muted">
-                The assistant runs on your own Anthropic key, and none has been added yet. Paste it in Setup (step 4). It takes a
+                The assistant runs on your own {company} key, and none has been added yet. Paste it in Setup (step 4). It takes a
                 couple of minutes, and you only do it once.
               </p>
               <div className="btn-row">
