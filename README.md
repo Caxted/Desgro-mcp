@@ -319,6 +319,14 @@ For a client who keeps their books in Tally. **Read-only**: every request this a
 
 For trying it on your own computer you can use `TALLY_URL`, `TALLY_API_KEY`, `TALLY_COMPANIES` (comma-separated exact names), `TALLY_KEY_HEADER` and `TALLY_DEBIT_IS_POSITIVE=1` instead. A connection saved in Setup wins over them.
 
+**When the site can't call Tally** (for example Tally on a hosting company's computer), Tally can send instead. An add-on inside Tally (`tally-addon/`, see its README) posts each open company's figures to `/api/tally/push` every 15 minutes. **Setup → step 1 → Make the settings file** makes the add-on's address and key.
+
+- The key (`dgtally_...`) can only deliver figures. It can't read anything back and isn't the MCP key. Only a fingerprint is kept, and making a new one stops the old one at once.
+- Figures are kept compressed and encrypted, one set per company, and the newest replaces the last. A delivery that is cut off, isn't from today or has the wrong year start is refused, the old figures stay, and Setup shows why.
+- Only the latest day can be answered. After 24 hours without a delivery, answers carry a warning.
+- If there is also a direct connection, the direct one is used.
+- The add-on has not been compiled or run on a real Tally yet.
+
 **What it gives.** Per company: ledger balances (any group, biggest first, with group totals), a profit and loss for the financial year so far (1 April), **stock** (value, quantities, split into vehicles / spare parts / service), **sales and purchases** split the same way, and **fixed assets**.
 
 - **Today** leads with a **Your business** section (above **Your day**): one card per company with cash and bank, customers owe you, you owe suppliers, sales and profit or loss, and a link into the detail. It doesn't depend on Google. If Tally isn't connected, that spot holds a clear **Connect Tally** reminder instead.
@@ -388,6 +396,8 @@ src/
     api/setup/bootstrap/      # creates the tracker sheet (session required)
     api/setup/anthropic-key/  # saves / removes the Assistant's Anthropic key (session required, checked with Anthropic first)
     api/setup/mcp-key/        # makes / removes the connection key other AI apps use (session required)
+    api/tally/push/           # where the add-on inside Tally delivers figures (its own Bearer key, takes data in only)
+    api/setup/tally-push/     # makes / removes that key (session required)
     api/setup/tally/          # checks / saves / removes the Tally connection and saves the sorting words (session required; read-only toward Tally)
     (app)/accounts/           # the Accounts page: company switcher + six tabs (page.tsx, views.tsx)
     api/reminders/meetings/   # what the browser's meeting alerts ask once a minute (session required)
@@ -426,6 +436,7 @@ src/
     chat/                     # the Assistant: tool loop (run.ts), tools (toolbox.ts), confirm cards (pending.ts, confirm.ts), prompt, errors
     origin.ts                 # builds the approval link's address
     edits/                    # calendar / sheet / email-draft changes: propose -> preview -> apply
+tally-addon/                  # the add-on that runs inside Tally (TDL source and how to build it)
 tests/                        # `npm test` — no network or Google account needed
 ```
 
@@ -471,7 +482,7 @@ tests/                        # `npm test` — no network or Google account need
 ## Testing
 
 ```bash
-npm test        # 317 tests: sessions, allow-list, storage + sealed tokens and keys, Gmail, edits + approval flow, reminders, MCP tools, Tally (against a pretend Tally server), the Assistant (scripted fake model), UI helpers
+npm test        # 334 tests: sessions, allow-list, storage + sealed tokens and keys, Gmail, edits + approval flow, reminders, MCP tools, Tally (against a pretend Tally server), the Assistant (scripted fake model), UI helpers
 npm run lint
 npx tsc --noEmit
 ```

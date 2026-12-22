@@ -58,10 +58,10 @@ export function decodeAnswer(bytes: Uint8Array): string {
   return new TextDecoder("utf-8").decode(bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf ? bytes.subarray(3) : bytes);
 }
 
-async function readCapped(res: Response): Promise<Uint8Array> {
+export async function readCapped(res: Response, max: number = MAX_ANSWER_BYTES): Promise<Uint8Array> {
   const tooBig = () => new TallyError("too_big", "Tally's answer was too large to read. Ask for something narrower.");
   const declared = Number(res.headers.get("content-length"));
-  if (Number.isFinite(declared) && declared > MAX_ANSWER_BYTES) throw tooBig();
+  if (Number.isFinite(declared) && declared > max) throw tooBig();
   if (!res.body) return new Uint8Array(await res.arrayBuffer());
   const reader = res.body.getReader();
   const chunks: Uint8Array[] = [];
@@ -70,7 +70,7 @@ async function readCapped(res: Response): Promise<Uint8Array> {
     const { done, value } = await reader.read();
     if (done) break;
     total += value.length;
-    if (total > MAX_ANSWER_BYTES) {
+    if (total > max) {
       await reader.cancel().catch(() => {});
       throw tooBig();
     }

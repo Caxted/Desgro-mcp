@@ -3,6 +3,7 @@ import { openSecret, sealSecret } from "@/lib/secrets";
 import { getStore, storeIsDurable } from "@/lib/store";
 import { safeEqual, usableSecret } from "@/lib/session";
 import { cleanWords, type CategoryWords } from "@/lib/tally/categories";
+import { clearPushed } from "@/lib/tally/push";
 import type { TallyConnection } from "@/lib/tally/types";
 
 /**
@@ -24,6 +25,9 @@ const SHEET_KEY = "tracker:sheet_id";
 const ANTHROPIC_KEY = "anthropic:api_key";
 const MCP_KEY = "mcp:connection_key";
 const TALLY_KEY = "tally:connection";
+const PUSH_KEY = "tally:push:key";
+const PUSH_WORDS = "tally:push:words";
+const PUSH_PROBLEM = "tally:push:problem";
 
 // A short in-process cache, so a page that makes a dozen Google calls doesn't make a dozen storage calls.
 const CACHE_MS = 15_000;
@@ -310,6 +314,91 @@ export async function tallyInfo(): Promise<TallyInfo | null> {
     companies: conn.companies,
     categories: cleanWords(conn.categories),
   };
+}
+
+// ---------- Tally sending to this site (the add-on inside Tally) ----------
+
+/**
+ * A key of its own, because it lives inside a file on a hosting company's computer. All it can do is deliver figures:
+ * it can't read anything back, and it is not the MCP connection key. Like that one, only a fingerprint is kept.
+ */
+const pushFingerprint = (token: string, secretValue: string): string =>
+  createHmac("sha256", secretValue).update(`desgro-mcp/tally-push-key\n${token}`).digest("hex");
+
+export const newPushKey = (): string => `dgtally_${randomBytes(32).toString("base64url")}`;
+
+/** Saves a new sending key. The one it replaces stops working at once. */
+export async function savePushKey(token: string): Promise<void> {
+  const key = secret();
+  if (!key || !storeIsDurable()) throw new Error("There is nowhere safe to save the Tally key on this server yet.");
+  await getStore().set(PUSH_KEY, JSON.stringify({ h: pushFingerprint(token, key), at: new Date().toISOString() }));
+}
+
+async function readPushKey(): Promise<SavedMcpKey | null> {
+  const raw = await getStore().get(PUSH_KEY); // never cached: a replaced key must stop working at once
+  if (!raw) return null;
+  try {
+    const p = JSON.parse(raw) as Partial<SavedMcpKey>;
+    return typeof p.h === "string" && typeof p.at === "string" ? { h: p.h, at: p.at } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Same answers as checkMcpToken. */
+export async function checkPushToken(token: string): Promise<"ok" | "bad" | "off" | "error"> {
+  let saved: SavedMcpKey | null;
+  try {
+    saved = await readPushKey();
+  } catch {
+    return "error";
+  }
+  if (!saved) return "off";
+  const key = secret();
+  return key && token && safeEqual(pushFingerprint(token, key), saved.h) ? "ok" : "bad";
+}
+
+export async function pushKeyInfo(): Promise<{ createdAt: string } | null> {
+  const saved = await readPushKey().catch(() => null);
+  return saved ? { createdAt: saved.at } : null;
+}
+
+/** Switches sending off and forgets everything Tally sent. The key goes first, so nothing new can arrive in between. */
+export async function removePush(): Promise<void> {
+  await getStore().del(PUSH_KEY);
+  await clearPushed();
+  await getStore().del(PUSH_WORDS);
+  await getStore().del(PUSH_PROBLEM);
+}
+
+export async function getPushWords(): Promise<CategoryWords> {
+  const raw = await getStore().get(PUSH_WORDS).catch(() => null);
+  try {
+    return cleanWords(raw ? JSON.parse(raw) : undefined);
+  } catch {
+    return cleanWords(undefined);
+  }
+}
+
+export async function savePushWords(words: unknown): Promise<void> {
+  await getStore().set(PUSH_WORDS, JSON.stringify(cleanWords(words)));
+}
+
+export type PushProblem = { at: string; message: string };
+
+/** The last delivery that was turned away, kept for a day: Tally itself has no good place to show the reason. */
+export async function notePushProblem(message: string): Promise<void> {
+  const note: PushProblem = { at: new Date().toISOString(), message };
+  await getStore().set(PUSH_PROBLEM, JSON.stringify(note), 24 * 60 * 60).catch(() => {});
+}
+
+export async function pushProblem(): Promise<PushProblem | null> {
+  const raw = await getStore().get(PUSH_PROBLEM).catch(() => null);
+  try {
+    return raw ? (JSON.parse(raw) as PushProblem) : null;
+  } catch {
+    return null;
+  }
 }
 
 /** What people see when the tracker sheet hasn't been created yet. Wording is matched in problems.ts. */

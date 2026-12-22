@@ -5,14 +5,16 @@ import { appUrl, requireSession } from "@/lib/auth";
 import { chatConfigured } from "@/lib/chat/config";
 import { loadStatus, trackerConfigured } from "@/lib/dashboard-data";
 import { shortDate } from "@/lib/format";
-import { anthropicKeyInfo, canSaveConnection, mcpKeyInfo, tallyInfo } from "@/lib/settings";
+import { anthropicKeyInfo, canSaveConnection, getPushWords, mcpKeyInfo, pushKeyInfo, pushProblem, tallyInfo } from "@/lib/settings";
 import { storeSummary } from "@/lib/store";
 import { connectExtraHref, problemFromStatus } from "@/lib/problems";
 import { missingCore } from "@/lib/scopes";
+import { pushedCompanies, staleWarning } from "@/lib/tally/push";
 import AssistantKeyForm from "./assistant-key-form";
 import BootstrapButton from "./bootstrap-button";
 import McpKeyForm from "./mcp-key-form";
-import TallyForm from "./tally-form";
+import TallyForm, { TallyWords } from "./tally-form";
+import TallyPushForm, { type TallyPushInfo } from "./tally-push-form";
 
 export const dynamic = "force-dynamic";
 
@@ -39,7 +41,9 @@ export default async function SetupPage({
   const mcpUrl = appUrl("/api/mcp").toString();
   const mcpInfo = demo ? null : await mcpKeyInfo();
   const tally = demo ? null : await tallyInfo();
-  const tallyDone = Boolean(tally && tally.companies.length > 0);
+  const push = await loadPush(demo);
+  const receiving = tally === null && push.companies.length > 0;
+  const tallyDone = Boolean(tally && tally.companies.length > 0) || receiving;
 
   return (
     <div className="page page-narrow">
@@ -92,7 +96,24 @@ export default async function SetupPage({
           the top of Today, on the Accounts page and in the Assistant. It only reads: nothing can be added, changed or deleted in Tally
           from here.
         </p>
-        <TallyForm info={tally} canSave={canSaveConnection()} demo={demo} />
+        {/* One way in or the other. A connection this site makes itself wins, so both are only offered while neither is set up. */}
+        {push.createdLabel === null && <TallyForm info={tally} canSave={canSaveConnection()} demo={demo} />}
+        {(tally === null || push.createdLabel !== null) && (
+          <div style={{ marginTop: 18 }}>
+            <p className="row-title">{push.createdLabel === null ? "Is Tally on a hosting company\u2019s computer?" : "Tally sends its figures here"}</p>
+            <p className="muted small">
+              When this site can&apos;t call Tally, a small add-on inside Tally sends the figures here instead, every 15 minutes while Tally is
+              open. The settings file tells that add-on where to send. Whoever builds the add-on needs it.
+            </p>
+            {tally !== null && (
+              <Callout tone="warn" title="Not in use at the moment">
+                This site also has a direct connection to Tally ({tally.host}), and that one is used.
+              </Callout>
+            )}
+            <TallyPushForm info={push} canSave={canSaveConnection()} demo={demo} insecure={!mcpUrl.startsWith("https://")} />
+            {receiving && <TallyWords words={await getPushWords()} canSave={canSaveConnection()} />}
+          </div>
+        )}
         <details className="more">
           <summary>What do I need for this?</summary>
           <p>
@@ -251,6 +272,20 @@ export default async function SetupPage({
       </Card>
     </div>
   );
+}
+
+/** What has arrived from the add-on inside Tally, in words. A storage hiccup must not take the whole Setup page down. */
+async function loadPush(demo: boolean): Promise<TallyPushInfo> {
+  const key = demo ? null : await pushKeyInfo();
+  if (!key) return { createdLabel: null, companies: [], problem: null };
+  const when = (iso: string) =>
+    new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true }).format(new Date(iso));
+  const [companies, problem] = await Promise.all([pushedCompanies().catch(() => []), pushProblem()]);
+  return {
+    createdLabel: shortDate(key.createdAt.slice(0, 10)),
+    companies: companies.map((c) => ({ name: c.name, asOn: c.asOn, received: when(c.receivedAt), stale: staleWarning(c.receivedAt) !== null })),
+    problem: problem && { when: when(problem.at), message: problem.message },
+  };
 }
 
 function Step({

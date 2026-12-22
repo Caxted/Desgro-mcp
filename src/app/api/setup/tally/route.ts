@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { sessionFromRequest } from "@/lib/auth";
 import { todayIST } from "@/lib/dates";
-import { canSaveConnection, getTallyConnection, removeTallyConnection, saveTallyConnection, tallyInfo } from "@/lib/settings";
+import { canSaveConnection, getTallyConnection, pushKeyInfo, removeTallyConnection, savePushWords, saveTallyConnection, tallyInfo } from "@/lib/settings";
 import { discover, listCompanies } from "@/lib/tally/books";
 import { cleanWords } from "@/lib/tally/categories";
 import { checkTallyUrl, cleanKeyHeader, cleanTallyKey } from "@/lib/tally/client";
@@ -136,6 +136,10 @@ async function saveWords(body: Body): Promise<Response> {
     return json({ error: "no_storage", message: "This site can't remember settings yet, so it can't keep a change." }, 503);
   }
   const current = await getTallyConnection();
+  if (!current && (await pushKeyInfo())) {
+    await savePushWords(body.categories);
+    return json({ ok: true }, 200);
+  }
   if ((await tallyInfo())?.source !== "saved" || !current) {
     return json({ error: "bad_request", message: "Connect Tally here first. A connection set by whoever runs this site can't be changed from this page." }, 400);
   }

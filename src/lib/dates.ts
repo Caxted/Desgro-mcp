@@ -21,3 +21,10 @@ export function isOnOrBefore(dateStr: string, boundary: string): boolean {
 }
 
 export const TIMEZONE = TZ;
+
+/** A date some days later (or earlier), worked out in UTC so the server's own time zone can't shift it. */
+export function addDays(dateStr: string, days: number): string {
+  const d = new Date(`${dateStr}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}

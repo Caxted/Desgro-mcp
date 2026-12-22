@@ -1,0 +1,230 @@
+;; DesGro add-on for TallyPrime
+;;
+;; Sends each open company's ledgers, groups, stock items and stock groups to the DesGro site.
+;; It only reads: there is no Import, Create, Alter or Delete anywhere in this file.
+;; The site's address and key come from DesgroSettings.tdl, which the site's Setup page makes.
+;;
+;; The site reads the XML tags below by name (src/lib/tally/push.ts). Change them in both places or not at all.
+
+;; ---------- When it runs ----------
+
+[System: Event]
+
+    ;; Starts with Tally, then sends every 900 seconds (15 minutes) for as long as Tally stays open.
+    DG On Start : System Start : TRUE : START TIMER : DG Timer : 900
+    DG Timer    : TIMER        : TRUE : CALL        : DG Send All
+
+[#Menu: Gateway of Tally]
+
+    Add : Item : Send to DesGro : CALL : DG Send Now
+
+;; ---------- What it does ----------
+
+[Function: DG Send Now]
+
+    10 : CALL    : DG Send All
+    20 : MSG BOX : "DesGro" : "Sending finished. Open Setup on the DesGro site to see what arrived."
+
+[Function: DG Send All]
+
+    ;; The function's own copies, so the company and period on the user's screen are left alone.
+    Variable : SVCurrentCompany : String
+    Variable : SVFromDate       : Date
+    Variable : SVToDate         : Date
+
+    10 : SET : SVToDate   : $$MachineDate
+    20 : SET : SVFromDate : @@DGYearStart
+    30 : WALK COLLECTION : DG Companies
+    40 :     SET       : SVCurrentCompany : $Name
+    50 :     HTTP POST : @@DGPushURL : ASCII : DG Push Report
+    60 : END WALK
+
+[System: Formula]
+
+    ;; The financial year starts on 1 April.
+    DG Year            : if $$MonthOfDate:$$MachineDate > 3 then $$YearOfDate:$$MachineDate else ($$YearOfDate:$$MachineDate - 1)
+    DG Year Start      : $$Date:@@DGYearStartText
+    DG Year Start Text : "1-Apr-" + $$String:@@DGYear
+
+    ;; Dates go out as year-month-day numbers, so the computer's regional settings don't matter.
+    DG From Text : $$String:($$YearOfDate:##SVFromDate) + "-" + $$String:($$MonthOfDate:##SVFromDate) + "-" + $$String:($$DayOfDate:##SVFromDate)
+    DG To Text   : $$String:($$YearOfDate:##SVToDate) + "-" + $$String:($$MonthOfDate:##SVToDate) + "-" + $$String:($$DayOfDate:##SVToDate)
+
+    DG Ledger Used : NOT $$IsEmpty:$ClosingBalance
+    DG Stock Used  : (NOT $$IsEmpty:$OpeningValue) OR (NOT $$IsEmpty:$ClosingValue) OR (NOT $$IsEmpty:$ClosingBalance)
+
+;; ---------- What it reads ----------
+
+[Collection: DG Companies]
+
+    ;; The companies open in this Tally.
+    Type  : Company
+    Fetch : Name
+
+[Collection: DG Ledgers]
+
+    Type   : Ledger
+    Fetch  : Name, Parent, ClosingBalance
+    Filter : DG Ledger Used
+
+[Collection: DG Groups]
+
+    Type  : Group
+    Fetch : Name, Parent
+
+[Collection: DG Stock Items]
+
+    Type   : Stock Item
+    Fetch  : Name, Parent, OpeningValue, ClosingValue, ClosingBalance
+    Filter : DG Stock Used
+
+[Collection: DG Stock Groups]
+
+    Type  : Stock Group
+    Fetch : Name, Parent
+
+;; ---------- What it sends ----------
+
+[Report: DG Push Report]
+
+    Form          : DG Push Form
+    Export Header : @@DGAuthHeader
+    Plain XML     : Yes
+
+[Form: DG Push Form]
+
+    Parts : DG Head, DG Ledger Part, DG Group Part, DG Stock Item Part, DG Stock Group Part, DG Tail
+
+[Part: DG Head]
+
+    Line : DG Head Line
+
+[Line: DG Head Line]
+
+    Fields : DG Format, DG Company, DG From Date, DG To Date
+
+[Field: DG Format]
+
+    Use     : Name Field
+    Set As  : "1"
+    XML Tag : "DGFORMAT"
+
+[Field: DG Company]
+
+    Use     : Name Field
+    Set As  : ##SVCurrentCompany
+    XML Tag : "DGCOMPANY"
+
+[Field: DG From Date]
+
+    Use     : Name Field
+    Set As  : @@DGFromText
+    XML Tag : "DGFROMDATE"
+
+[Field: DG To Date]
+
+    Use     : Name Field
+    Set As  : @@DGToText
+    XML Tag : "DGTODATE"
+
+[Part: DG Ledger Part]
+
+    Line   : DG Ledger Line
+    Repeat : DG Ledger Line : DG Ledgers
+    Scroll : Vertical
+
+[Line: DG Ledger Line]
+
+    Fields  : DG Name, DG Parent, DG Ledger Balance, DG Ledger Side
+    XML Tag : "LEDGER"
+
+[Part: DG Group Part]
+
+    Line   : DG Group Line
+    Repeat : DG Group Line : DG Groups
+    Scroll : Vertical
+
+[Line: DG Group Line]
+
+    Fields  : DG Name, DG Parent
+    XML Tag : "GROUP"
+
+[Part: DG Stock Item Part]
+
+    Line   : DG Stock Item Line
+    Repeat : DG Stock Item Line : DG Stock Items
+    Scroll : Vertical
+
+[Line: DG Stock Item Line]
+
+    Fields  : DG Name, DG Parent, DG Opening Value, DG Closing Value, DG Quantity
+    XML Tag : "STOCKITEM"
+
+[Part: DG Stock Group Part]
+
+    Line   : DG Stock Group Line
+    Repeat : DG Stock Group Line : DG Stock Groups
+    Scroll : Vertical
+
+[Line: DG Stock Group Line]
+
+    Fields  : DG Name, DG Parent
+    XML Tag : "STOCKGROUP"
+
+[Field: DG Name]
+
+    Use     : Name Field
+    Set As  : $Name
+    XML Tag : "NAME"
+
+[Field: DG Parent]
+
+    Use     : Name Field
+    Set As  : $Parent
+    XML Tag : "PARENT"
+
+[Field: DG Ledger Balance]
+
+    Use     : Name Field
+    Set As  : $$String:$ClosingBalance
+    XML Tag : "CLOSINGBALANCE"
+
+;; Debit or credit is said outright, so the site never has to guess it from a minus sign.
+[Field: DG Ledger Side]
+
+    Use     : Name Field
+    Set As  : if $$IsDr:$ClosingBalance then "Dr" else "Cr"
+    XML Tag : "SIDE"
+
+[Field: DG Opening Value]
+
+    Use     : Name Field
+    Set As  : $$String:$OpeningValue
+    XML Tag : "OPENINGVALUE"
+
+[Field: DG Closing Value]
+
+    Use     : Name Field
+    Set As  : $$String:$ClosingValue
+    XML Tag : "CLOSINGVALUE"
+
+[Field: DG Quantity]
+
+    Use     : Name Field
+    Set As  : $$String:$ClosingBalance
+    XML Tag : "CLOSINGBALANCE"
+
+;; Last on purpose: the site refuses a delivery without it, so a cut-off one can't replace good figures.
+[Part: DG Tail]
+
+    Line : DG Tail Line
+
+[Line: DG Tail Line]
+
+    Fields : DG End
+
+[Field: DG End]
+
+    Use     : Name Field
+    Set As  : "1"
+    XML Tag : "DGEND"
