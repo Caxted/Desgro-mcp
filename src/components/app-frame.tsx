@@ -11,6 +11,7 @@ import {
   UserMenu,
 } from "@/components/app-nav";
 import { Icon } from "@/components/icons";
+import { LanguageSwitcher, PageTranslator } from "@/components/language";
 import { initials } from "@/lib/format";
 
 /**
@@ -20,7 +21,7 @@ import { initials } from "@/lib/format";
  *   wide screens   a sidebar on the left (logo, three places, who you are), the page on the right
  *   phones         a slim top bar (logo, account), the page, and a tab bar fixed to the bottom
  */
-export function AppFrame({ name, children }: { name: string; children: ReactNode }) {
+export function AppFrame({ name, voice, children }: { name: string; voice: boolean; children: ReactNode }) {
   return (
     <div className="app">
       <a className="skip" href="#main">
@@ -38,11 +39,11 @@ export function AppFrame({ name, children }: { name: string; children: ReactNode
         </Suspense>
         <div className="sidebar-foot">
           <div className="usercard">
-            <span className="avatar" aria-hidden="true">
+            <span className="avatar" aria-hidden="true" translate="no">
               {initials(name)}
             </span>
             <div className="usercard-text">
-              <p className="usercard-name clamp1">{name || "Signed in"}</p>
+              <p className="usercard-name clamp1" translate="no">{name || "Signed in"}</p>
               <p className="usercard-sub">Signed in with Google</p>
             </div>
           </div>
@@ -59,10 +60,18 @@ export function AppFrame({ name, children }: { name: string; children: ReactNode
         <Suspense fallback={<BrandFallback compact />}>
           <BrandLink compact />
         </Suspense>
-        <UserMenu name={name} />
+        <div className="appbar-end">
+          {voice && <LanguageSwitcher />}
+          <UserMenu name={name} />
+        </div>
       </header>
 
       <main className="app-main" id="main">
+        {voice && (
+          <div className="langbar">
+            <LanguageSwitcher />
+          </div>
+        )}
         <Suspense fallback={null}>
           <DemoBanner />
         </Suspense>
@@ -76,6 +85,8 @@ export function AppFrame({ name, children }: { name: string; children: ReactNode
       <Suspense fallback={null}>
         <AlertsHost />
       </Suspense>
+
+      {voice && <PageTranslator />}
     </div>
   );
 }

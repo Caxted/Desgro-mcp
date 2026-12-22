@@ -1697,6 +1697,125 @@ details.more > :not(summary) {
   white-space: pre-wrap;
 }
 
+.msg-langs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin-top: 6px;
+}
+
+.msg-langs button[aria-pressed="true"] {
+  font-weight: 700;
+}
+
+/* ----- language picker, read aloud, choosing the AI ----- */
+.appbar-end {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.langpick {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+}
+
+.langpick select {
+  font: inherit;
+  font-size: 13px;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  min-height: 32px;
+  padding: 4px 8px;
+}
+
+.langpick-problem {
+  font-size: 12px;
+  max-width: 200px;
+  line-height: 1.3;
+}
+
+.langbar {
+  display: none;
+}
+
+@media (min-width: 900px) {
+  .langbar {
+    display: flex;
+    justify-content: flex-end;
+    padding-top: 14px;
+  }
+}
+
+.speak {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  border: 0;
+  padding: 0;
+  margin: 12px 0 16px;
+}
+
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 14px;
+  cursor: pointer;
+}
+
+.choice.on {
+  border-color: var(--text);
+}
+
+/* ----- speaking instead of typing ----- */
+.mic {
+  position: relative;
+  display: inline-flex;
+}
+
+.mic-btn {
+  gap: 6px;
+  min-width: 44px;
+  padding-inline: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.mic-btn.on {
+  color: var(--bad);
+}
+
+.mic-btn.on svg {
+  fill: currentColor;
+}
+
+.mic-note {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 16px);
+  width: max-content;
+  max-width: min(280px, 70vw);
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--ink);
+  color: var(--ink-text);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
 .msg-error {
   margin-top: 8px;
   padding: 10px 12px;

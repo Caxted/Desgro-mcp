@@ -1,10 +1,12 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { ProviderError } from "@/lib/ai/compat";
 
 /**
  * What the owner sees when the assistant itself can't be reached. Never the raw error: it can contain
  * request details, and it means nothing to them. Whoever runs the site finds the real cause in the server log.
  */
 export function plainAssistantError(e: unknown): string {
+  if (e instanceof ProviderError) return e.message; // ChatGPT and Gemini failures arrive already in plain words
   if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) {
     return "Anthropic refused the assistant's key. Open Setup and paste a new one in step 4.";
   }
@@ -29,10 +31,16 @@ export function plainAssistantError(e: unknown): string {
 /** The real cause, for the server log: no request content, and anything shaped like a key is blanked out. */
 export function errorForLog(e: unknown): string {
   const text =
-    e instanceof Anthropic.APIError
+    e instanceof ProviderError
+      ? `${e.name}: ${e.detail || e.message}`
+      : e instanceof Anthropic.APIError
       ? `${e.name} (${e.status ?? "no status"}): ${e.message}`
       : e instanceof Error
         ? `${e.name}: ${e.message}`
         : String(e);
-  return text.replace(/sk-ant-[A-Za-z0-9_-]+/g, "sk-ant-…").slice(0, 300);
+  return text
+    .replace(/sk-ant-[A-Za-z0-9_-]+/g, "sk-ant-…")
+    .replace(/\bsk[-_](?!ant-)[A-Za-z0-9_*-]{8,}/g, "sk-…")
+    .replace(/AIza[A-Za-z0-9_-]{10,}/g, "AIza…")
+    .slice(0, 300);
 }

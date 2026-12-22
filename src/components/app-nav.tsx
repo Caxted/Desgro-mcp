@@ -74,7 +74,7 @@ export const TabBarFallback = () => <Links variant="tab" demo={false} />;
 export function BrandLink({ compact = false }: { compact?: boolean }) {
   const demo = useDemo();
   return (
-    <Link href={demo ? "/?demo=1" : "/"} className={compact ? "brand brand-compact" : "brand"} aria-label="DesGro Daily, home">
+    <Link href={demo ? "/?demo=1" : "/"} className={compact ? "brand brand-compact" : "brand"} aria-label="DesGro Daily, home" translate="no">
       <span className="brand-dot" aria-hidden="true" />
       <span>
         DesGro <span className="brand-sub">Daily</span>
@@ -85,7 +85,7 @@ export function BrandLink({ compact = false }: { compact?: boolean }) {
 
 export function BrandFallback({ compact = false }: { compact?: boolean }) {
   return (
-    <Link href="/" className={compact ? "brand brand-compact" : "brand"} aria-label="DesGro Daily, home">
+    <Link href="/" className={compact ? "brand brand-compact" : "brand"} aria-label="DesGro Daily, home" translate="no">
       <span className="brand-dot" aria-hidden="true" />
       <span>
         DesGro <span className="brand-sub">Daily</span>
@@ -140,6 +140,7 @@ export function UserMenu({ name }: { name: string }) {
       <button
         type="button"
         className="avatar avatar-btn"
+        translate="no"
         aria-label={name ? `Account menu for ${name}` : "Account menu"}
         aria-expanded={open}
         aria-haspopup="true"

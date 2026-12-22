@@ -1,11 +1,12 @@
 import { NextRequest } from "next/server";
-import Anthropic from "@anthropic-ai/sdk";
+import { PROVIDER_INFO } from "@/lib/ai/providers";
 import { sessionFromRequest, sessionSecret } from "@/lib/auth";
-import { chatApiKey, chatModel } from "@/lib/chat/config";
+import { openAssistant, type Assistant } from "@/lib/chat/config";
 import { cleanHistory } from "@/lib/chat/history";
 import { runChat, type ChatEvent } from "@/lib/chat/run";
 import { openToolbox } from "@/lib/chat/toolbox";
 import { plainAssistantError, errorForLog } from "@/lib/chat/errors";
+import { getProvider } from "@/lib/settings";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -27,22 +28,18 @@ export async function POST(req: NextRequest) {
   }
 
   const secret = sessionSecret();
-  let apiKey: string | null = null;
+  let assistant: Assistant | null = null;
   try {
-    apiKey = await chatApiKey();
+    assistant = await openAssistant();
   } catch (e) {
     console.error("[assistant] Couldn't read the assistant key:", errorForLog(e));
     return json({ error: "storage", message: "The assistant couldn't load its settings just now. Try again in a minute." }, 503);
   }
-  if (!secret || !apiKey) {
-    return json(
-      {
-        error: "not_configured",
-        message: "The assistant needs your Anthropic key. Open Setup and add it in step 4.",
-      },
-      503
-    );
+  if (!secret || !assistant) {
+    const { company } = PROVIDER_INFO[await getProvider()];
+    return json({ error: "not_configured", message: `The assistant needs your ${company} key. Open Setup and add it in step 4.` }, 503);
   }
+  const { client, model } = assistant;
 
   let body: { messages?: unknown } = {};
   try {
@@ -67,8 +64,8 @@ export async function POST(req: NextRequest) {
       try {
         toolbox = await openToolbox();
         await runChat({
-          client: new Anthropic({ apiKey }),
-          model: chatModel(),
+          client,
+          model,
           toolbox,
           history,
           secret,

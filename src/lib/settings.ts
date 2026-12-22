@@ -1,4 +1,5 @@
 import { createHmac, randomBytes } from "node:crypto";
+import { isProvider, type Provider } from "@/lib/ai/providers";
 import { openSecret, sealSecret } from "@/lib/secrets";
 import { getStore, storeIsDurable } from "@/lib/store";
 import { safeEqual, usableSecret } from "@/lib/session";
@@ -10,6 +11,7 @@ import type { TallyConnection } from "@/lib/tally/types";
  *   - the Google connection (a refresh token), saved by "Connect Google",
  *   - the tracker spreadsheet's ID, saved by "Create the tracker sheet",
  *   - the assistant's Anthropic key, pasted into Setup (step 4) and kept sealed like the Google token,
+ *   - which AI service the assistant uses, the OpenAI or Gemini key for it, and the Sarvam key (translation and voice),
  *   - the connection key for other AI apps (Claude Code and friends), created in Setup and kept only as a fingerprint,
  *   - the Tally connection (the company's accounts): its address, the gateway key if there is one, and which companies to read.
  *
@@ -137,6 +139,70 @@ export async function anthropicKeyInfo(): Promise<AnthropicKeyInfo> {
   if (saved) return { source: "saved", hint: keyHint(saved) };
   const fromEnv = process.env.ANTHROPIC_API_KEY?.trim();
   return fromEnv ? { source: "env", hint: keyHint(fromEnv) } : null;
+}
+
+// ---------- Other keys: OpenAI, Gemini, Sarvam ----------
+
+export type ServiceName = "openai" | "gemini" | "sarvam";
+
+const SERVICE_ENV: Record<ServiceName, string> = { openai: "OPENAI_API_KEY", gemini: "GEMINI_API_KEY", sarvam: "SARVAM_API_KEY" };
+const serviceSlot = (service: ServiceName) => `${service}:api_key`;
+
+async function loadSavedServiceKey(service: ServiceName): Promise<string | null> {
+  const key = secret();
+  if (!key) return null;
+  const sealed = await getStore().get(serviceSlot(service));
+  return sealed ? openSecret(sealed, key) : null;
+}
+
+/** The key pasted into Setup, else the environment variable. */
+export function getServiceKey(service: ServiceName): Promise<string | null> {
+  return savedOrEnv(serviceSlot(service), () => loadSavedServiceKey(service), process.env[SERVICE_ENV[service]]?.trim());
+}
+
+export async function saveServiceKey(service: ServiceName, apiKey: string): Promise<void> {
+  const key = secret();
+  if (!key || !storeIsDurable()) throw new Error("There is nowhere safe to save the key on this server yet.");
+  await getStore().set(serviceSlot(service), sealSecret(apiKey, key));
+  forgetSettingsCache();
+}
+
+export async function removeServiceKey(service: ServiceName): Promise<void> {
+  await getStore().del(serviceSlot(service));
+  forgetSettingsCache();
+}
+
+export async function serviceKeyInfo(service: ServiceName): Promise<AnthropicKeyInfo> {
+  const saved = await cached(serviceSlot(service), () => loadSavedServiceKey(service)).catch(() => null);
+  if (saved) return { source: "saved", hint: keyHint(saved) };
+  const fromEnv = process.env[SERVICE_ENV[service]]?.trim();
+  return fromEnv ? { source: "env", hint: keyHint(fromEnv) } : null;
+}
+
+// ---------- Which AI the assistant uses ----------
+
+const PROVIDER_SLOT = "assistant:provider";
+const modelSlot = (provider: Provider) => `assistant:model:${provider}`;
+
+/** Claude unless the owner chose otherwise (also when the storage can't be read). */
+export async function getProvider(): Promise<Provider> {
+  const saved = await cached(PROVIDER_SLOT, () => getStore().get(PROVIDER_SLOT)).catch(() => null);
+  return isProvider(saved) ? saved : "anthropic";
+}
+
+export async function saveProvider(provider: Provider): Promise<void> {
+  if (!storeIsDurable()) throw new Error("There is nowhere safe to save the choice on this server yet.");
+  await getStore().set(PROVIDER_SLOT, provider);
+  forgetSettingsCache();
+}
+
+export function getSavedModel(provider: Provider): Promise<string | null> {
+  return cached(modelSlot(provider), () => getStore().get(modelSlot(provider))).catch(() => null);
+}
+
+export async function saveModel(provider: Provider, model: string): Promise<void> {
+  await getStore().set(modelSlot(provider), model);
+  forgetSettingsCache();
 }
 
 // ---------- Connection key for other AI apps (the MCP endpoint) ----------
