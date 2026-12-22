@@ -19,6 +19,7 @@ type Item = { href: string; label: string; icon: IconName; match: (path: string)
 
 const ITEMS: Item[] = [
   { href: "/", label: "Today", icon: "home", match: (p) => p === "/" },
+  { href: "/accounts", label: "Accounts", icon: "rupee", match: (p) => p.startsWith("/accounts") },
   { href: "/chat", label: "Assistant", icon: "sparkle", match: (p) => p.startsWith("/chat"), hideInDemo: true },
   { href: "/setup", label: "Setup", icon: "sliders", match: (p) => p.startsWith("/setup") },
 ];

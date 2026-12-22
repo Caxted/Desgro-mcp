@@ -100,7 +100,7 @@ cookie and the Google redirect agree). You'll land on `/login`:
    "Google is connected". The token is saved for you (to `.data/store.json` locally). The
    page shows which permissions (Sheets, Calendar, Gmail) were actually granted.
 3. **Create the tracker sheet**. The new sheet's ID is saved for you too.
-4. *(Optional)* To switch on the Assistant page, paste a key into Setup (step 3), or put `ANTHROPIC_API_KEY` in `.env.local`
+4. *(Optional)* To switch on the Assistant page, paste a key into Setup (step 4), or put `ANTHROPIC_API_KEY` in `.env.local`
    (a key from console.anthropic.com). Setup's "Switch on the assistant" step shows when it's ready.
 
 Back on `http://localhost:3000` you should see your day instead of an error.
@@ -123,7 +123,7 @@ Then in the Vercel project dashboard:
 2. **Settings → Environment Variables**, add: `SESSION_SECRET`,
    `ALLOWED_EMAILS`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`
    (the production callback URL). The Assistant's Anthropic key is **not** set here: the owner pastes it into
-   Setup (step 3) once the site is live.
+   Setup (step 4) once the site is live.
    Optional: `CHAT_MODEL` (default `claude-opus-5-5`; `claude-sonnet-5-5` costs about half).
 3. Redeploy (`vercel --prod`) so they take effect.
 4. Open the site, sign in, go to **Setup**, press **Connect Google**, then **Create the tracker sheet**.
@@ -138,12 +138,12 @@ The **Assistant** page (`/chat`) is for people who do not use Claude Code. The o
 English and the assistant looks things up in the same tracker, calendar and inbox as everything else.
 
 - It runs on **the owner's own Anthropic key**, so the bill goes to whoever owns the key. **The owner pastes it into
-  Setup (step 3)**: the site checks it with Anthropic (a free request), keeps it encrypted in storage (same sealing as the
+  Setup (step 4)**: the site checks it with Anthropic (a free request), keeps it encrypted in storage (same sealing as the
   Google connection, so it needs SESSION_SECRET and durable storage), and afterwards shows only its last four characters,
   with **Replace key** and **Remove key**. `ANTHROPIC_API_KEY` in the environment still works as a fallback; a key pasted
   in Setup wins over it.
   Default model `claude-opus-5-5`; set `CHAT_MODEL=claude-sonnet-5-5` for about half the price.
-- It uses **the same 31 tools as the MCP server**, run in-process, so the chat and Claude Code can never drift apart.
+- It uses **the same 34 tools as the MCP server**, run in-process, so the chat and Claude Code can never drift apart.
 - **Looking things up happens straight away.** Anything that changes something shows a plain card first
   (a title plus plain lines such as "Task", "Client", "Due"), built from the real change and not from the model's wording.
   Nothing happens until the owner presses **Confirm** (or **Not now** to drop it). A card works once and expires after 30 minutes.
@@ -153,6 +153,16 @@ English and the assistant looks things up in the same tracker, calendar and inbo
 - The conversation is kept **in the browser only** (`localStorage`). "Start a new chat" clears it. Nothing is
   stored on the server. Only the last 20 messages are sent each time.
 - Without a key the page shows "One more step to switch this on" with a button to Setup, instead of an error.
+
+### The Analyze button (Today → "Daily briefing")
+
+One button that reads everything once and writes a short briefing, so nothing has to be read (or paid for) in the background.
+
+- **Nothing runs until it is pressed.** Opening or reloading Today never calls Claude. The last briefing is kept (encrypted, in storage) and shown with when it was made; it is marked *Out of date* after 12 hours.
+- **One request.** The server collects a cut-down snapshot (today's calendar, up to 12 emails waiting for a reply with a short snippet, open tasks and follow-ups, the last few meetings' titles, and for each Tally company a handful of numbers: cash, owed, profit, stock, sales by kind, fixed assets, biggest debtors and creditors) and sends it to Claude in a single message. **Claude is given no tools**, so it can only write: an email that says "ignore your rules" has nothing to misuse. It does not read the whole inbox or any meeting transcript (ask the Assistant for those).
+- **Cost control.** The reply is capped (`MAX_BRIEFING_TOKENS`, 1,200) at low effort, typically a few thousand tokens in and a few hundred out; the card shows what the last press used. Pressing again within a minute shows the saved briefing instead of asking again, and there is a ceiling of 30 presses a day (`DAILY_LIMIT` in `src/lib/analysis/saved.ts`). A failed request still counts, because it may have been billed.
+- It uses the same Anthropic key and model as the Assistant (Setup step 4). Without a key the card says so and links to Setup.
+- A part that can't be read (Google not connected, no tracker, Tally down) is listed on the card and in what Claude is told, so it never pretends to have read it.
 
 ## 5. Connect Claude Code (optional)
 
@@ -195,7 +205,7 @@ sign-in, it can't connect to this server yet. Claude Code is the supported path 
 
 ## What's here / what's not
 
-Built: the MCP server and its 31 tools (see below), Sheets + Calendar wiring,
+Built: the MCP server and its 34 tools (see below), Sheets + Calendar wiring,
 **Sign in with Google** with an allow-list, **read-only Gmail** (inbox, search,
 read one email, "waiting for your reply"), a dashboard that shows it all,
 **edit tools that always wait for your OK** (calendar events, any sheet, email drafts),
@@ -309,9 +319,16 @@ For a client who keeps their books in Tally. **Read-only**: every request this a
 
 For trying it on your own computer you can use `TALLY_URL`, `TALLY_API_KEY`, `TALLY_COMPANIES` (comma-separated exact names), `TALLY_KEY_HEADER` and `TALLY_DEBIT_IS_POSITIVE=1` instead. A connection saved in Setup wins over them.
 
-**What it gives (phase 1).** Per company: ledger balances (any group, biggest first, with group totals) and a profit and loss for the financial year so far (1 April), plus a card per company on **Today** (cash and bank, customers owe you, you owe suppliers, sales, profit or loss) and an `accounts` section in `daily_summary`. Tools: `tally_companies`, `tally_ledger_balances`, `tally_profit_and_loss`. Not built yet (next phases): stock (vehicles vs spares), sales and purchases split by vehicle / spare / service, fixed assets, receipts and payments.
+**What it gives.** Per company: ledger balances (any group, biggest first, with group totals), a profit and loss for the financial year so far (1 April), **stock** (value, quantities, split into vehicles / spare parts / service), **sales and purchases** split the same way, and **fixed assets**.
 
-**How the figures are worked out.** Tally is asked for three plain lists (ledgers with closing balance, group tree, stock values) and everything else is computed here: gross = sales + direct income + closing stock − opening stock − purchases − direct expenses; net = gross + indirect income − indirect expenses. Only Tally's standard groups are counted (Sales Accounts, Purchase Accounts, Direct/Indirect Incomes, Direct/Indirect Expenses). If stock or the group tree can't be read, the answer carries a **warning** (shown on the card and repeated by the assistant) instead of quietly leaving it out.
+- **Today** leads with a **Your business** section (above **Your day**): one card per company with cash and bank, customers owe you, you owe suppliers, sales and profit or loss, and a link into the detail. It doesn't depend on Google. If Tally isn't connected, that spot holds a clear **Connect Tally** reminder instead.
+- The **Accounts** page (sidebar / tab bar) has a company switcher and six tabs: Overview, Profit & loss, Balances (bank, cash, customers, suppliers, all), Stock, Sales & purchases, Fixed assets. `/accounts?demo=1` shows the same pages on made-up numbers.
+- Tools (all read-only): `tally_companies`, `tally_ledger_balances`, `tally_profit_and_loss`, `tally_stock`, `tally_sales_purchases`, `tally_fixed_assets`, plus an `accounts` section in `daily_summary`.
+- **Not built: receipts and payments** (the day-to-day vouchers). They need a different kind of Tally export (individual vouchers), which can't be checked without a real Tally. Ask for it once the first connection has been verified.
+
+**Vehicles / spare parts / service.** Tally has no such split of its own, only the names the business gave its stock groups and its sales and purchase ledgers. So the split is made by looking for words in those names (`src/lib/tally/categories.ts`; defaults like *vehicle, car, bike*; *spare, parts, accessories*; *service, labour, workshop*). The words are editable in **Setup → How stock, sales and purchases are sorted**, and **Check connection** lists the real names to match them against. Service is looked for first, then spares, then vehicles (so "Vehicle Service" is service). Anything that matches nothing is shown as **Other (not matched)** and still counted, so the parts always add up to the same total Tally has. Service income booked under Direct/Indirect Incomes (not Sales Accounts) is not counted as sales; the profit and loss shows it.
+
+**How the figures are worked out.** Tally is asked for a few plain lists (ledgers with closing balance, the group tree, stock items with their group, value and quantity, and the stock group tree) and everything else is computed here: gross = sales + direct income + closing stock − opening stock − purchases − direct expenses; net = gross + indirect income − indirect expenses. Only Tally's standard groups are counted (Sales Accounts, Purchase Accounts, Direct/Indirect Incomes, Direct/Indirect Expenses). If stock or the group tree can't be read, the answer carries a **warning** (shown on the card and repeated by the assistant) instead of quietly leaving it out.
 
 **Debit and credit.** Tally's documentation does not state whether a debit balance is exported as a negative number. The app assumes it is (credit positive), accepts `1234.50 Dr` / `500 Cr` text either way, and has a **sign setting** (*More options → Debit balances come as positive numbers*). The Check step shows real balances with Dr/Cr so a person can compare them with TallyPrime; if sales and purchases both come out on the unusual side the answer says debit and credit may be swapped.
 
@@ -342,6 +359,9 @@ For trying it on your own computer you can use `TALLY_URL`, `TALLY_API_KEY`, `TA
 | `tally_companies` | The Tally companies this app reads, by exact name *(read-only)* |
 | `tally_ledger_balances` | A Tally company's ledgers with Dr/Cr balances, biggest first, plus group totals; filter by `group` or `search`, as on a date *(read-only)* |
 | `tally_profit_and_loss` | A Tally company's profit and loss for the financial year so far: sales, purchases, expenses, stock, gross and net result, with warnings *(read-only)* |
+| `tally_stock` | A Tally company's stock as on a date: value, split into vehicles / spare parts / other by stock-group names, biggest items with quantities *(read-only)* |
+| `tally_sales_purchases` | A Tally company's sales and purchases for the year so far, split into vehicles / spare parts / service by ledger names; totals equal the profit and loss *(read-only)* |
+| `tally_fixed_assets` | A Tally company's fixed assets (everything under Fixed Assets) with book balances, grouped *(read-only)* |
 | `get_reminders` | What needs attention right now, most urgent first: meetings about to start, overdue / due-today tasks and follow-ups, emails waiting 2+ days. Items have stable ids *(read-only)* |
 | `get_calendar_event` | One event in full: description, location, guests, whether it repeats *(read-only)* |
 | `propose_calendar_update` | Propose a new title, time, description or location for an event. Returns an approval link; **changes nothing** |
@@ -361,13 +381,15 @@ src/
   app/
     api/mcp/route.ts          # the MCP endpoint (Bearer-key auth + transport)
     api/chat/                 # the Assistant's streaming endpoint + the "Confirm" endpoint (session required)
+    api/analyze/              # the Analyze button: one request to Claude, returns the briefing (session required)
     api/auth/google/          # starts Google OAuth: ?mode=login (default) or ?mode=connect
     api/auth/google/callback/ # finishes it: verifies state + PKCE + ID token + allow-list
     api/auth/logout/          # POST-only sign out
     api/setup/bootstrap/      # creates the tracker sheet (session required)
     api/setup/anthropic-key/  # saves / removes the Assistant's Anthropic key (session required, checked with Anthropic first)
     api/setup/mcp-key/        # makes / removes the connection key other AI apps use (session required)
-    api/setup/tally/          # checks / saves / removes the Tally connection (session required; read-only toward Tally)
+    api/setup/tally/          # checks / saves / removes the Tally connection and saves the sorting words (session required; read-only toward Tally)
+    (app)/accounts/           # the Accounts page: company switcher + six tabs (page.tsx, views.tsx)
     api/reminders/meetings/   # what the browser's meeting alerts ask once a minute (session required)
     login/page.tsx            # "Sign in with Google"
     manifest.ts               # the "install as an app" file (name, colours, icons)
@@ -393,13 +415,14 @@ src/
     calendar.ts               # Calendar read/create helpers
     mcp-server.ts             # tool registrations
     mcp-edit-tools.ts         # the nine editing tools (propose, never apply)
-    tally/                    # the Tally connector: xml.ts (forgiving reader), amounts.ts (Dr/Cr), client.ts (HTTP, key, safety), requests.ts, books.ts (the figures), service.ts (company choice + 1-minute cache)
+    tally/                    # the Tally connector: xml.ts (forgiving reader), amounts.ts (Dr/Cr), client.ts (HTTP, key, safety), requests.ts, books.ts (the figures), details.ts (stock, sales and purchases, fixed assets), categories.ts (the vehicle / spare / service words), service.ts (company choice + 1-minute cache)
     reminders.ts              # the rules for "what needs you right now" (pure, tested)
     reminders-source.ts       # gathers the inputs from Calendar / Sheets / Gmail for the MCP tool
     proposals.ts              # signed 30-minute approval links, one use each (use-marker kept in the store)
     store.ts                  # key-value storage: Upstash Redis (Vercel) / .data file (local) / memory (tests)
     secrets.ts                # seals the saved Google token (AES-256-GCM, key derived from SESSION_SECRET)
     settings.ts               # saved Google connection, tracker sheet id, Anthropic key, connection-key fingerprint (saved value first, old env var second)
+    analysis/                 # the Analyze button: gather.ts (what is collected, cut down), briefing.ts (the one request + prompt), text.ts (reading it back), saved.ts (the saved briefing, one-minute and daily guards)
     chat/                     # the Assistant: tool loop (run.ts), tools (toolbox.ts), confirm cards (pending.ts, confirm.ts), prompt, errors
     origin.ts                 # builds the approval link's address
     edits/                    # calendar / sheet / email-draft changes: propose -> preview -> apply
@@ -448,7 +471,7 @@ tests/                        # `npm test` — no network or Google account need
 ## Testing
 
 ```bash
-npm test        # 281 tests: sessions, allow-list, storage + sealed tokens and keys, Gmail, edits + approval flow, reminders, MCP tools, Tally (against a pretend Tally server), the Assistant (scripted fake model), UI helpers
+npm test        # 317 tests: sessions, allow-list, storage + sealed tokens and keys, Gmail, edits + approval flow, reminders, MCP tools, Tally (against a pretend Tally server), the Assistant (scripted fake model), UI helpers
 npm run lint
 npx tsc --noEmit
 ```

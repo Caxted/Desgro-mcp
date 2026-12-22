@@ -17,6 +17,7 @@ import { accountSnapshots, forgetTallyCache, parseAsOn, resolveCompany } from ".
 import { createMemoryStore, getStore, setStoreForTests } from "../src/lib/store.ts";
 import { forgetSettingsCache, getTallyConnection, removeTallyConnection, saveTallyConnection, tallyInfo } from "../src/lib/settings.ts";
 import { buildServer } from "../src/lib/mcp-server.ts";
+import { DEFAULT_WORDS } from "../src/lib/tally/categories.ts";
 
 const SECRET = "t".repeat(40);
 const durable = (store) => ({ ...store, kind: "file" });
@@ -261,7 +262,7 @@ test("ledger balances: a group filter also matches the groups above, names are d
 
 test("Developers (no stock at all) still works, and fixed assets stay out of the profit and loss", async () => {
   const books = await loadBooks(conn(await fake()), "Acme Developers", "2026-03-31");
-  assert.deepEqual(books.stock, { opening: 0, closing: 0 });
+  assert.deepEqual(books.stock, { opening: 0, closing: 0, items: [] });
   const pl = profitAndLoss(books);
   assert.deepEqual(pl.net_result, { amount: 2000000, label: "profit" });
   assert.equal(snapshot(books).cash_and_bank, 900000);
@@ -331,6 +332,7 @@ test("the connection is saved sealed, never shown back with its key, and can be 
     keyHeader: "Authorization",
     debitIsNegative: true,
     companies: ["Acme Motors"],
+    categories: DEFAULT_WORDS,
   });
   assert.ok(!JSON.stringify(info).includes("very-secret"));
   assert.equal((await getTallyConnection()).key, "very-secret-gateway-key-9876");
@@ -456,5 +458,5 @@ test("the books in the fake are what the tests say they are (a guard against edi
   const sum = (rows, group) => rows.filter((r) => r[1] === group).reduce((a, r) => a + r[2], 0);
   assert.equal(sum(MOTORS.ledgers, "Sales Accounts"), 4800000);
   assert.equal(sum(MOTORS.ledgers, "Purchase Accounts"), -3400000);
-  assert.equal(MOTORS.stock.reduce((a, s) => a + s[2], 0) - MOTORS.stock.reduce((a, s) => a + s[1], 0), 500000);
+  assert.equal(MOTORS.stock.reduce((a, s) => a + s[3], 0) - MOTORS.stock.reduce((a, s) => a + s[2], 0), 500000);
 });

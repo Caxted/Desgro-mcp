@@ -1,5 +1,5 @@
 import type Anthropic from "@anthropic-ai/sdk";
-import { MAX_REPLY_TOKENS, MAX_TOOL_ROUNDS } from "@/lib/chat/config";
+import { MAX_REPLY_TOKENS, MAX_TOOL_ROUNDS, takesEffort } from "@/lib/chat/config";
 import { errorForLog, plainAssistantError } from "@/lib/chat/errors";
 import type { ChatMessage } from "@/lib/chat/history";
 import { NotShowable, PENDING_TTL_S, createCallToken, describeCall, type Line } from "@/lib/chat/pending";
@@ -44,9 +44,6 @@ const STATUS: Record<string, string> = {
   get_meeting_transcript: "Reading the meeting transcript…",
 };
 const statusFor = (tool: string) => STATUS[tool] ?? (tool.startsWith("propose_") ? "Getting that ready…" : "Working on it…");
-
-/** Models from the 5 family take an effort setting. Older ones reject it, so it is only sent where it is known to work. */
-const takesEffort = (model: string) => /^claude-(opus|sonnet|haiku|fable|mythos)-5/.test(model);
 
 export type RunOptions = {
   client: Pick<Anthropic, "messages">;

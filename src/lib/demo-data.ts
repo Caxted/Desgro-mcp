@@ -7,7 +7,10 @@ import type { RowWithClient } from "@/lib/domain";
 import type { NeedsReplyItem } from "@/lib/gmail-parse";
 import { groupStatus, SCOPE_GROUPS } from "@/lib/scopes";
 import { todayIST } from "@/lib/dates";
+import type { Briefing } from "@/lib/analysis/briefing";
 import type { ConnectionStatus } from "@/lib/google";
+import { snapshot, type Books } from "@/lib/tally/books";
+import { financialYearStart } from "@/lib/tally/requests";
 import type { CompanySnapshot } from "@/lib/tally/service";
 
 function ymd(offsetDays: number): string {
@@ -151,39 +154,124 @@ export const DEMO_STATUS: ConnectionStatus = {
   groups: groupStatus(SCOPE_GROUPS.filter((g) => !g.optional).flatMap((g) => g.scopes)),
 };
 
-/** Sample accounts for two made-up companies, so the Accounts cards can be seen without a Tally connection. */
-export function demoAccounts(): CompanySnapshot[] {
+/** A sample briefing, so the Today card can be seen without spending anything. */
+export function demoBriefing(): Briefing {
+  return {
+    at: new Date().toISOString(),
+    model: "sample",
+    text: [
+      "## Right now",
+      "- The 3:30 PM design review starts soon, and two clients are waiting on a reply: Priya (quote) and Arjun (delivery date).",
+      "- Two tasks are overdue: send the revised quote, and book the site visit.",
+      "## Money",
+      "- Sample Motors: ₹13,00,000 in cash and bank, profit so far this year ₹12,90,000. Customers owe ₹4,50,000, mostly Customer One.",
+      "- Sample Developers: ₹9,00,000 in the bank and a loss of ₹1,80,000 so far this year. Suppliers are owed ₹12,50,000.",
+      "## Worth a look",
+      "- Customer One owes ₹3,00,000 and also emailed today. It may be about that payment.",
+      "## Next steps",
+      "- Reply to Priya and Arjun before the review.",
+      "- Chase Customer One for the ₹3,00,000.",
+    ].join("\n"),
+    usage: { input: 0, output: 0 },
+    sources: [],
+  };
+}
+
+// ---------- sample accounts (two made-up companies) ----------
+
+type SampleLedger = [name: string, group: string, creditPositive: number];
+
+/** Each sample group and the group above it, so a ledger's chain can be built the way Tally's groups work. */
+const SAMPLE_GROUP_PARENT: Record<string, string> = {
+  "Bank Accounts": "Current Assets",
+  "Cash-in-Hand": "Current Assets",
+  "Sundry Debtors": "Current Assets",
+  "Sundry Creditors": "Current Liabilities",
+  "Plant and Machinery": "Fixed Assets",
+  Hatchbacks: "Vehicles",
+  SUVs: "Vehicles",
+};
+
+function sampleChain(group: string): string[] {
+  const chain: string[] = [];
+  for (let g: string | undefined = group; g && chain.length < 10; g = SAMPLE_GROUP_PARENT[g]) chain.push(g);
+  return chain;
+}
+
+function sampleBooks(
+  company: string,
+  ledgers: SampleLedger[],
+  stock: { name: string; group: string; opening: number; closing: number; quantity: number; unit: string }[]
+): Books {
   const asOn = todayIST();
-  return [
-    {
-      company: "Sample Motors Pvt Ltd",
-      ok: true,
-      snapshot: {
-        company: "Sample Motors Pvt Ltd",
-        as_on: asOn,
-        cash_and_bank: 1300000,
-        receivables: 450000,
-        payables: 200000,
-        sales_this_year: 4800000,
-        net_result: 1290000,
-        stock_included: true,
-        warnings: [],
-      },
+  return {
+    company,
+    asOn,
+    fyStart: financialYearStart(asOn),
+    ledgers: ledgers.map(([name, group, credit]) => ({ name, group, chain: sampleChain(group), credit })),
+    stock: {
+      opening: stock.reduce((a, i) => a + i.opening, 0),
+      closing: stock.reduce((a, i) => a + i.closing, 0),
+      items: stock.map((i) => ({ ...i, chain: sampleChain(i.group) })),
     },
-    {
-      company: "Sample Developers Pvt Ltd",
-      ok: true,
-      snapshot: {
-        company: "Sample Developers Pvt Ltd",
-        as_on: asOn,
-        cash_and_bank: 900000,
-        receivables: 0,
-        payables: 1250000,
-        sales_this_year: 7000000,
-        net_result: -180000,
-        stock_included: true,
-        warnings: [],
-      },
-    },
-  ];
+    warnings: [],
+  };
+}
+
+const SAMPLE_COMPANIES = ["Sample Motors Pvt Ltd", "Sample Developers Pvt Ltd"];
+
+/** The companies the sample Accounts page offers. */
+export const demoCompanyNames = (): string[] => [...SAMPLE_COMPANIES];
+
+/** Sample books for the Accounts page, in the same shape as the real ones, so everything on screen is the real code on made-up numbers. */
+export function demoBooks(company?: string): Books {
+  if (company === SAMPLE_COMPANIES[1]) {
+    return sampleBooks(
+      SAMPLE_COMPANIES[1],
+      [
+        ["Sample Bank", "Bank Accounts", -900000],
+        ["Contractor A", "Sundry Creditors", 800000],
+        ["Material Supplier B", "Sundry Creditors", 450000],
+        ["Flat Sales", "Sales Accounts", 7000000],
+        ["Construction Cost", "Direct Expenses", -5000000],
+        ["Salaries", "Indirect Expenses", -1500000],
+        ["Marketing", "Indirect Expenses", -680000],
+        ["Land", "Fixed Assets", -2500000],
+        ["Site Office", "Fixed Assets", -300000],
+      ],
+      []
+    );
+  }
+  return sampleBooks(
+    SAMPLE_COMPANIES[0],
+    [
+      ["Cash", "Cash-in-Hand", -50000],
+      ["Sample Bank", "Bank Accounts", -1250000],
+      ["Customer One", "Sundry Debtors", -300000],
+      ["Customer Two", "Sundry Debtors", -150000],
+      ["Parts Supplier", "Sundry Creditors", 200000],
+      ["Vehicle Sales", "Sales Accounts", 4000000],
+      ["Spare Sales", "Sales Accounts", 600000],
+      ["Service Income", "Sales Accounts", 200000],
+      ["Vehicle Purchases", "Purchase Accounts", -3000000],
+      ["Spare Purchases", "Purchase Accounts", -400000],
+      ["Freight Inward", "Direct Expenses", -20000],
+      ["Showroom Rent", "Indirect Expenses", -240000],
+      ["Salaries", "Indirect Expenses", -360000],
+      ["Interest Received", "Indirect Incomes", 10000],
+      ["Showroom Building", "Fixed Assets", -2000000],
+      ["Workshop Equipment", "Plant and Machinery", -150000],
+    ],
+    [
+      { name: "Hatchback Model A", group: "Hatchbacks", opening: 500000, closing: 700000, quantity: 3, unit: "Nos" },
+      { name: "SUV Model B", group: "SUVs", opening: 300000, closing: 500000, quantity: 1, unit: "Nos" },
+      { name: "Brake Pads", group: "Spare Parts", opening: 120000, closing: 180000, quantity: 240, unit: "Nos" },
+      { name: "Engine Oil", group: "Spare Parts", opening: 80000, closing: 120000, quantity: 150, unit: "Ltrs" },
+    ]
+  );
+}
+
+/** Sample accounts figures, worked out from the sample books the same way the real ones are. */
+export function demoAccounts(): CompanySnapshot[] {
+  return SAMPLE_COMPANIES.map((company) => ({ company, ok: true as const, snapshot: snapshot(demoBooks(company)) }));
 }

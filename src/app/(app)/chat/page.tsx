@@ -41,7 +41,7 @@ export default async function ChatPage({
           ) : (
             <Card title="One more step to switch this on" icon="sparkle">
               <p className="muted">
-                The assistant runs on your own Anthropic key, and none has been added yet. Paste it in Setup (step 3). It takes a
+                The assistant runs on your own Anthropic key, and none has been added yet. Paste it in Setup (step 4). It takes a
                 couple of minutes, and you only do it once.
               </p>
               <div className="btn-row">

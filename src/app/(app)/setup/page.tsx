@@ -39,13 +39,14 @@ export default async function SetupPage({
   const mcpUrl = appUrl("/api/mcp").toString();
   const mcpInfo = demo ? null : await mcpKeyInfo();
   const tally = demo ? null : await tallyInfo();
+  const tallyDone = Boolean(tally && tally.companies.length > 0);
 
   return (
     <div className="page page-narrow">
       <header className="page-head">
         <div>
           <h1>Setup</h1>
-          <p className="sub">Three short steps, done once. Each one tells you when it&apos;s finished.</p>
+          <p className="sub">Four short steps, done once. Each one tells you when it&apos;s finished.</p>
         </div>
       </header>
 
@@ -53,7 +54,7 @@ export default async function SetupPage({
         <Callout tone={googleDone ? "ok" : "warn"} title={googleDone ? "Google is connected" : "Google is connected, but something was left out"}>
           {googleDone
             ? "That's all there is to it. Nothing to copy or paste."
-            : "A permission was left unticked on Google's screen. Press the button in step 1 again and keep every box ticked."}
+            : "A permission was left unticked on Google's screen. Press the button in step 2 again and keep every box ticked."}
         </Callout>
       )}
       {connectFailed && !demo && (
@@ -78,10 +79,42 @@ export default async function SetupPage({
         </Callout>
       )}
 
-      {/* ---------- 1. Google ---------- */}
+      {/* ---------- 1. The company's accounts (Tally): first, because it is what Today leads with ---------- */}
+      <Step
+        id="tally"
+        n={1}
+        done={tallyDone}
+        title="Connect your accounts (Tally)"
+        pill={tallyDone ? <Pill tone="ok">Connected</Pill> : <Pill>Not connected</Pill>}
+      >
+        <p className="muted">
+          Shows each company&apos;s cash and bank, what customers owe you, what you owe suppliers, sales, profit, stock and fixed assets at
+          the top of Today, on the Accounts page and in the Assistant. It only reads: nothing can be added, changed or deleted in Tally
+          from here.
+        </p>
+        <TallyForm info={tally} canSave={canSaveConnection()} demo={demo} />
+        <details className="more">
+          <summary>What do I need for this?</summary>
+          <p>
+            TallyPrime has to be open on the office computer with the companies loaded, and its HTTP server switched on (port 9000 is the
+            usual one; TallyPrime&apos;s help calls it &ldquo;TallyPrime as server&rdquo;).
+          </p>
+          <p>
+            This site is on the internet and Tally is on a computer in the office, so the two need a safe link between them. Tally has no
+            logins or API keys of its own. Whoever looks after that computer sets up a tunnel or gateway in front of Tally (Tally&apos;s own
+            documentation describes this), and that is what gives you the address and, if it asks for one, the key.
+          </p>
+          <p>
+            Use an <code>https://</code> address. A plain <code>http://</code> address across the internet lets anyone on the way read the key.
+            Two companies can share one address: tick both after checking.
+          </p>
+        </details>
+      </Step>
+
+      {/* ---------- 2. Google ---------- */}
       <Step
         id="google"
-        n={1}
+        n={2}
         done={googleDone}
         title="Connect Google"
         pill={
@@ -154,10 +187,10 @@ export default async function SetupPage({
         </details>
       </Step>
 
-      {/* ---------- 2. Tracker sheet ---------- */}
+      {/* ---------- 3. Tracker sheet ---------- */}
       <Step
         id="tracker"
-        n={2}
+        n={3}
         done={trackerReady}
         title="Create your tracker"
         pill={trackerReady ? <Pill tone="ok">Ready</Pill> : <Pill>Not created yet</Pill>}
@@ -166,13 +199,13 @@ export default async function SetupPage({
           One Google Sheet that keeps your clients, tasks and follow-ups. It&apos;s created in your own Google Drive.
         </p>
         <BootstrapButton alreadyConfigured={trackerReady} disabled={!googleDone || demo} />
-        {!googleDone && <p className="muted small">Connect Google first (step 1).</p>}
+        {!googleDone && <p className="muted small">Connect Google first (step 2).</p>}
       </Step>
 
-      {/* ---------- 3. The assistant ---------- */}
+      {/* ---------- 4. The assistant ---------- */}
       <Step
         id="assistant"
-        n={3}
+        n={4}
         done={assistantReady}
         title="Switch on the assistant"
         pill={assistantReady ? <Pill tone="ok">Ready</Pill> : <Pill>Needs your key</Pill>}
@@ -184,36 +217,6 @@ export default async function SetupPage({
         </p>
         <AssistantKeyForm source={keyInfo?.source ?? null} hint={keyInfo?.hint ?? null} canSave={canSaveConnection()} demo={demo} />
       </Step>
-
-      {/* ---------- optional: the company's accounts (Tally) ---------- */}
-      <Card
-        id="tally"
-        title="Connect your accounts (Tally)"
-        icon="rupee"
-        aside={tally && tally.companies.length > 0 ? <Pill tone="ok">Connected</Pill> : <Pill>Optional</Pill>}
-      >
-        <p className="muted">
-          Shows each company&apos;s cash and bank, what customers owe you, what you owe suppliers, sales and profit, on Today and in the
-          Assistant. It only reads: nothing can be added, changed or deleted in Tally from here.
-        </p>
-        <TallyForm info={tally} canSave={canSaveConnection()} demo={demo} />
-        <details className="more">
-          <summary>What do I need for this?</summary>
-          <p>
-            TallyPrime has to be open on the office computer with the companies loaded, and its HTTP server switched on (port 9000 is the
-            usual one; TallyPrime&apos;s help calls it &ldquo;TallyPrime as server&rdquo;).
-          </p>
-          <p>
-            This site is on the internet and Tally is on a computer in the office, so the two need a safe link between them. Tally has no
-            logins or API keys of its own. Whoever looks after that computer sets up a tunnel or gateway in front of Tally (Tally&apos;s own
-            documentation describes this), and that is what gives you the address and, if it asks for one, the key.
-          </p>
-          <p>
-            Use an <code>https://</code> address. A plain <code>http://</code> address across the internet lets anyone on the way read the key.
-            Two companies can share one address: tick both after checking.
-          </p>
-        </details>
-      </Card>
 
       {/* ---------- optional: other AI apps ---------- */}
       <Card id="connect" title="Connect other AI apps" icon="plug" aside={<Pill>Optional</Pill>}>

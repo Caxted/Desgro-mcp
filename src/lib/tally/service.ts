@@ -1,6 +1,7 @@
 import { todayIST } from "@/lib/dates";
 import { getTallyConnection } from "@/lib/settings";
 import { loadBooks, snapshot, type Books, type Snapshot } from "./books";
+import { cleanWords, type CategoryWords } from "./categories";
 import { TallyError } from "./errors";
 import type { TallyConnection } from "./types";
 
@@ -83,6 +84,26 @@ function booksFor(conn: TallyConnection, company: string, asOn: string, timeoutM
 export async function getBooks(companyHint: string | undefined, asOn?: string): Promise<Books> {
   const conn = await requireTally();
   return booksFor(conn, resolveCompany(conn, companyHint), parseAsOn(asOn));
+}
+
+/** The words that sort stock, sales and purchases into vehicles, spare parts and service. */
+export async function categoryWords(): Promise<CategoryWords> {
+  return cleanWords((await requireTally()).categories);
+}
+
+/** The companies chosen in Setup (empty when Tally isn't connected). Never throws. */
+export async function chosenCompanies(): Promise<string[]> {
+  const conn = await getTallyConnection().catch(() => null);
+  return conn?.companies ?? [];
+}
+
+/** One chosen company's books as on today, with the words that sort its stock, sales and purchases. Shares the one-minute cache. */
+export async function companyBooks(company: string, opts: { timeoutMs?: number } = {}): Promise<{ books: Books; words: CategoryWords }> {
+  const conn = await requireTally();
+  if (!conn.companies.includes(company)) {
+    throw new TallyError("bad_input", `"${company}" isn't one of the companies chosen in Setup.`);
+  }
+  return { books: await booksFor(conn, company, todayIST(), opts.timeoutMs), words: cleanWords(conn.categories) };
 }
 
 export type CompanySnapshot = { company: string; ok: true; snapshot: Snapshot } | { company: string; ok: false; error: unknown };

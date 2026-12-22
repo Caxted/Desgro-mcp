@@ -2,13 +2,14 @@ import { createHmac, randomBytes } from "node:crypto";
 import { openSecret, sealSecret } from "@/lib/secrets";
 import { getStore, storeIsDurable } from "@/lib/store";
 import { safeEqual, usableSecret } from "@/lib/session";
+import { cleanWords, type CategoryWords } from "@/lib/tally/categories";
 import type { TallyConnection } from "@/lib/tally/types";
 
 /**
  * The things the owner sets up by clicking, not by editing files:
  *   - the Google connection (a refresh token), saved by "Connect Google",
  *   - the tracker spreadsheet's ID, saved by "Create the tracker sheet",
- *   - the assistant's Anthropic key, pasted into Setup (step 3) and kept sealed like the Google token,
+ *   - the assistant's Anthropic key, pasted into Setup (step 4) and kept sealed like the Google token,
  *   - the connection key for other AI apps (Claude Code and friends), created in Setup and kept only as a fingerprint,
  *   - the Tally connection (the company's accounts): its address, the gateway key if there is one, and which companies to read.
  *
@@ -231,6 +232,7 @@ function readTallyConnection(json: string | null): TallyConnection | null {
       keyHeader: typeof p.keyHeader === "string" && p.keyHeader ? p.keyHeader : "Authorization",
       debitIsNegative: p.debitIsNegative !== false,
       companies: p.companies.filter((c): c is string => typeof c === "string" && c.trim() !== ""),
+      ...(p.categories ? { categories: cleanWords(p.categories) } : {}),
     };
   } catch {
     return null;
@@ -283,6 +285,8 @@ export type TallyInfo = {
   keyHeader: string;
   debitIsNegative: boolean;
   companies: string[];
+  /** The words that sort stock, sales and purchases into vehicles, spares and service (the defaults unless changed in Setup). */
+  categories: CategoryWords;
 };
 
 /** What Setup shows about the connection: never the key, only the end of it, and the address without any path. */
@@ -304,6 +308,7 @@ export async function tallyInfo(): Promise<TallyInfo | null> {
     keyHeader: conn.keyHeader,
     debitIsNegative: conn.debitIsNegative,
     companies: conn.companies,
+    categories: cleanWords(conn.categories),
   };
 }
 

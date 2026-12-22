@@ -2275,3 +2275,428 @@ details.more > :not(summary) {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+
+/* ---------- today: "Your business" then "Your day" ---------- */
+
+.home-section {
+  margin-top: 28px;
+}
+
+.page-head + .home-section {
+  margin-top: 20px;
+}
+
+.section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.section-title {
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.section-head .link {
+  font-size: 14px;
+}
+
+.home-section > .callout {
+  margin-top: 12px;
+}
+
+/* One card per company: one column on a phone, side by side when there is room. */
+.biz-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  margin-top: 12px;
+}
+
+.biz-grid > .card {
+  margin-top: 0;
+}
+
+@media (min-width: 900px) {
+  .biz-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+  }
+}
+
+/* The figures inside a card: a small label over a big number, two to a row. */
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px 16px;
+  margin-top: 16px;
+}
+
+.kpi-label {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.kpi-value {
+  margin-top: 2px;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.kpi-value .figure {
+  font-weight: 700;
+}
+
+.kpi-hint {
+  margin-left: 8px;
+  color: var(--warn);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.kpi-note {
+  margin-top: 1px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.result-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.result-row .row-aside {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.result-figure {
+  font-size: 18px;
+}
+
+.foot-warn {
+  margin-bottom: 8px;
+}
+
+/* ---------- the Accounts page ---------- */
+
+/* Company and section pickers: chips that scroll sideways on a phone instead of wrapping into a pile. */
+.subnav {
+  display: flex;
+  gap: 8px;
+  margin: 18px -14px 0;
+  padding: 2px 14px 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.subnav::-webkit-scrollbar {
+  display: none;
+}
+
+.subnav-link {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.subnav-link:hover {
+  border-color: var(--line-strong);
+  color: var(--text);
+}
+
+.subnav-link[aria-current="page"] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--ink-text);
+}
+
+/* The second row of chips (which company, then what to look at) sits a little closer to the first. */
+.subnav + .subnav {
+  margin-top: 4px;
+}
+
+.subnav-quiet {
+  margin-top: 14px;
+}
+
+.subnav-quiet .subnav-link {
+  min-height: 34px;
+  padding: 0 14px;
+  font-size: 13.5px;
+}
+
+@media (min-width: 900px) {
+  .subnav {
+    margin-inline: 0;
+    padding-inline: 0;
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+}
+
+.note {
+  margin-top: 6px;
+}
+
+.note:first-child {
+  margin-top: 0;
+}
+
+.table-wrap {
+  overflow-x: auto;
+  margin-top: 8px;
+}
+
+.data {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+}
+
+.data th {
+  padding: 6px 0 8px;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: right;
+}
+
+.data th:first-child {
+  text-align: left;
+}
+
+.data td {
+  padding: 11px 0;
+  border-top: 1px solid var(--line);
+}
+
+.data td:not(:first-child) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  padding-left: 14px;
+}
+
+.data tfoot td {
+  border-top: 2px solid var(--line-strong);
+  font-weight: 700;
+}
+
+/* The profit and loss as a statement: a heading, then lines, then the result. */
+.stmt-head {
+  margin: 18px 0 4px;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 650;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.card > .stmt-head:first-of-type {
+  margin-top: 14px;
+}
+
+.stmt,
+.stmt-ledgers {
+  list-style: none;
+}
+
+.stmt-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+
+.stmt-row:first-child .stmt-line {
+  border-top: 0;
+}
+
+.stmt-row summary {
+  cursor: pointer;
+  list-style: none;
+}
+
+.stmt-row summary::-webkit-details-marker {
+  display: none;
+}
+
+.stmt-row summary .stmt-label::after {
+  content: " \25BE";
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.stmt-row details[open] summary .stmt-label::after {
+  content: " \25B4";
+}
+
+.stmt-ledgers {
+  margin: 0 0 8px;
+  padding: 4px 0 4px 14px;
+  border-left: 2px solid var(--line);
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.stmt-ledgers li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 5px 0;
+}
+
+.stmt-ledgers.open {
+  margin-top: 4px;
+}
+
+.stmt-total {
+  margin-top: 6px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.stmt-result {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-weight: 700;
+}
+
+.stmt-result-aside {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* On a phone the two figures in a card stay side by side, but a long amount may wrap its label. */
+@media (max-width: 380px) {
+  .kpi-value {
+    font-size: 19px;
+  }
+}
+
+/* ---------- the Analyze button's card ---------- */
+
+.briefing section + section {
+  margin-top: 14px;
+}
+
+.briefing-head {
+  margin: 14px 0 4px;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 650;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.briefing section:first-child .briefing-head {
+  margin-top: 12px;
+}
+
+.briefing-lines {
+  list-style: none;
+}
+
+.briefing-lines li {
+  position: relative;
+  padding: 4px 0 4px 16px;
+}
+
+.briefing-lines li::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 0.95em;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+
+.briefing-lines li.plain {
+  padding-left: 0;
+}
+
+.briefing-lines li.plain::before {
+  display: none;
+}
+
+.briefing-foot {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.briefing-foot .btn-row {
+  margin-top: 0;
+}
+
+.briefing-foot .muted {
+  margin-top: 10px;
+}
+
+.briefing-problem {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--warn-bg);
+  color: var(--warn);
+  font-weight: 600;
+}
+
+.briefing-working {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 14px;
+  color: var(--muted);
+}
+
+.spinner {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--line-strong);
+  border-top-color: var(--text);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation-duration: 2.4s;
+  }
+}
