@@ -82,7 +82,7 @@ export default async function Home({
           <div className="page-actions">
             <LinkButton href="/chat" variant="secondary">
               <Icon name="sparkle" size={17} />
-              Ask the assistant
+              Ask Nila
             </LinkButton>
           </div>
         )}
@@ -289,7 +289,7 @@ async function RemindersCard({ demo }: { demo: boolean }) {
       count={reminders.length || undefined}
       aside={
         reminders.length > shown.length ? (
-          <span className="hide-sm">Top {shown.length} · ask the assistant for the rest</span>
+          <span className="hide-sm">Top {shown.length} · ask Nila for the rest</span>
         ) : undefined
       }
     >
@@ -497,7 +497,7 @@ async function MeetingsCard({ demo, granted }: { demo: boolean; granted: boolean
     return (
       <Card title="Recent meetings" icon="video">
         <Empty>
-          Allow meeting notes to see your recent Google Meet calls here, and to ask the assistant what was decided in them.
+          Allow meeting notes to see your recent Google Meet calls here, and to ask Nila what was decided in them.
         </Empty>
         <div className="btn-row">
           <LinkButton href={MEET_CONNECT_HREF} variant="secondary" small>
@@ -622,7 +622,7 @@ function FollowupsCard({ rows }: { rows: RowWithClient[] }) {
       title="Follow-ups due"
       icon="bell"
       count={rows.length || undefined}
-      foot={rows.length > shown.length ? `Showing ${shown.length} of ${rows.length}. Ask the assistant for the rest.` : undefined}
+      foot={rows.length > shown.length ? `Showing ${shown.length} of ${rows.length}. Ask Nila for the rest.` : undefined}
     >
       {shown.length === 0 ? (
         <Empty>No follow-ups are due. Nice.</Empty>
@@ -654,7 +654,7 @@ function TasksCard({ rows }: { rows: RowWithClient[] }) {
       title="Open tasks"
       icon="list"
       count={rows.length || undefined}
-      foot={rows.length > shown.length ? `Showing ${shown.length} of ${rows.length}. Ask the assistant for the rest.` : undefined}
+      foot={rows.length > shown.length ? `Showing ${shown.length} of ${rows.length}. Ask Nila for the rest.` : undefined}
     >
       {shown.length === 0 ? (
         <Empty>Nothing on your list.</Empty>
@@ -692,13 +692,13 @@ const ASK_IDEAS = [
 function AskCard() {
   return (
     <Card
-      title="Ask your assistant"
+      title="Ask Nila"
       icon="sparkle"
       foot={
         <>
           Anything that changes something waits for your OK first.{" "}
           <Link className="link" href="/chat">
-            Open the assistant
+            Open Nila
           </Link>
         </>
       }

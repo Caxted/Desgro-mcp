@@ -29,7 +29,7 @@ const URLS: Record<OtherProvider, string> = {
 };
 /** These models think before answering, and the thinking counts against the reply's length limit. */
 const THINKING_ROOM = 6000;
-const GENERIC = "Something went wrong with the assistant. Try again, and if it keeps happening, tell whoever set up this site.";
+const GENERIC = "Something went wrong with Nila. Try again, and if it keeps happening, tell whoever set up this site.";
 
 type Params = {
   model: string;
@@ -52,16 +52,16 @@ type Json = any;
 function explain(status: number, body: string, provider: OtherProvider, model: string): string {
   const { company } = PROVIDER_INFO[provider];
   if (status === 401 || status === 403 || /api key not valid|incorrect api key|invalid api key/i.test(body)) {
-    return `${company} refused the assistant's key. Open Setup and paste a new one in step 4.`;
+    return `${company} refused Nila's key. Open Setup and paste a new one in step 4.`;
   }
   if (status === 429 && /quota|billing/i.test(body)) {
-    return `The ${company} account that pays for the assistant has run out of credit or free quota. Check it with ${company}, then try again.`;
+    return `The ${company} account that pays for Nila has run out of credit or free quota. Check it with ${company}, then try again.`;
   }
-  if (status === 429) return "The assistant is busy right now. Try again in a minute.";
+  if (status === 429) return "Nila is busy right now. Try again in a minute.";
   if (status === 404 || /model_not_found/i.test(body)) {
-    return `The assistant's model (${model}) isn't available on this key. Open Setup, step 4, and enter a different model.`;
+    return `Nila's model (${model}) isn't available on this key. Open Setup, step 4, and enter a different model.`;
   }
-  if (status >= 500) return "The assistant's service is having trouble. Try again in a minute.";
+  if (status >= 500) return "Nila's service is having trouble. Try again in a minute.";
   return GENERIC;
 }
 
@@ -220,7 +220,7 @@ export function compatClient(provider: OtherProvider, apiKey: string, fetchImpl:
       });
     } catch (e) {
       if (signal?.aborted) throw e;
-      throw new ProviderError("Couldn't reach the assistant. Check your internet connection and try again.", String(e));
+      throw new ProviderError("Couldn't reach Nila. Check your internet connection and try again.", String(e));
     }
     if (!res.ok) {
       const text = await res.text().catch(() => "");

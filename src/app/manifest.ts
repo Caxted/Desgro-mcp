@@ -9,7 +9,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "DesGro Daily",
     short_name: "DesGro",
-    description: "Your day in one place: schedule, emails to answer, and tasks, with an assistant to help.",
+    description: "Your day in one place: schedule, emails to answer, and tasks, with Nila, your AI assistant, to help.",
     start_url: "/",
     scope: "/",
     display: "standalone",
@@ -22,7 +22,7 @@ export default function manifest(): MetadataRoute.Manifest {
       { src: "/icons/icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
     shortcuts: [
-      { name: "Assistant", short_name: "Assistant", url: "/chat", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
+      { name: "Nila", short_name: "Nila", url: "/chat", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
       { name: "Setup", short_name: "Setup", url: "/setup", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
     ],
   };

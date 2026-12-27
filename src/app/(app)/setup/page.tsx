@@ -111,7 +111,7 @@ export default async function SetupPage({
       >
         <p className="muted">
           Shows each company&apos;s cash and bank, what customers owe you, what you owe suppliers, sales, profit, stock and fixed assets at
-          the top of Today, on the Accounts page and in the Assistant. It only reads: nothing can be added, changed or deleted in Tally
+          the top of Today, on the Accounts page and in Nila&apos;s answers. It only reads: nothing can be added, changed or deleted in Tally
           from here.
         </p>
         {/* One way in or the other. A connection this site makes itself wins, so both are only offered while neither is set up. */}
@@ -219,7 +219,7 @@ export default async function SetupPage({
             also lets an app send email. This app never sends anything, which is why it&apos;s off unless you choose it.
           </p>
           <p>
-            Meeting notes are optional too. They let the assistant read your past Google Meet calls. Google only writes a
+            Meeting notes are optional too. They let Nila read your past Google Meet calls. Google only writes a
             transcript when someone turned on transcription during the call, which usually needs a paid Google Workspace plan.
             Without one you can still add a Meet link to any event you create.
           </p>
@@ -246,13 +246,13 @@ export default async function SetupPage({
         id="assistant"
         n={4}
         done={assistantReady}
-        title="Switch on the assistant"
+        title="Switch on Nila"
         pill={assistantReady ? <Pill tone="ok">Ready</Pill> : <Pill>Needs your key</Pill>}
       >
         <p className="muted">
           {assistantReady
             ? "Ask it about your day in your own words, or ask it to add a task or a meeting. It always shows you what it is about to do and waits for your OK."
-            : `The assistant is the chat page where you ask questions and give instructions. It runs on your own ${ai.company} account, so ${ai.company} bills you directly for what you use. Paste your key once, here.`}
+            : `Nila is your AI assistant: the chat page where you ask questions and give instructions. It runs on your own ${ai.company} account, so ${ai.company} bills you directly for what you use. Paste your key once, here.`}
         </p>
         <AiChooser current={provider} disabled={demo || !storage.durable} />
         {provider === "anthropic" ? (
@@ -276,7 +276,7 @@ export default async function SetupPage({
       {/* ---------- optional: translation and voice ---------- */}
       <Card id="voice" title="Translation and voice (Sarvam)" icon="globe" aside={sarvam ? <Pill tone="ok">Ready</Pill> : <Pill>Optional</Pill>}>
         <p className="muted">
-          Adds a language button at the top (English, Malayalam, Hindi), &ldquo;Read aloud&rdquo; under the assistant&apos;s replies and a
+          Adds a language button at the top (English, Malayalam, Hindi), &ldquo;Read aloud&rdquo; under Nila&apos;s replies and a
           microphone for asking by voice. While Malayalam or Hindi is chosen, the words on screen, including email subjects, names and
           amounts, are sent to Sarvam to be translated. What you record is sent to Sarvam to be written down.
         </p>
@@ -296,7 +296,7 @@ export default async function SetupPage({
       <Card id="connect" title="Connect other AI apps" icon="plug" aside={<Pill>Optional</Pill>}>
         <p className="muted">
           Lets Claude Code, or another AI app that supports MCP, read your day and prepare changes for your approval, using your own
-          account. Most people never need this: Today and the Assistant already do the job.
+          account. Most people never need this: Today and Nila already do the job.
         </p>
         <McpKeyForm
           source={mcpInfo?.source ?? null}
@@ -313,8 +313,8 @@ export default async function SetupPage({
             support yet.
           </p>
           <p>
-            Apps connected this way can add tasks, follow-ups and new events straight away, without the Confirm step you get in the
-            Assistant. Bigger changes (moving an event, editing sheet cells, saving an email draft) still need your approval on this
+            Apps connected this way can add tasks, follow-ups and new events straight away, without the Confirm step you get with
+            Nila. Bigger changes (moving an event, editing sheet cells, saving an email draft) still need your approval on this
             site. Connect only apps you trust, and treat the key like a password: anyone who has it can read your calendar, inbox and
             tracker through this site.
           </p>

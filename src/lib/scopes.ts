@@ -55,7 +55,7 @@ export const SCOPE_GROUPS: ScopeGroup[] = [
     // saves drafts (nothing in the code calls send), which is why this is opt-in and spelled out.
     id: "gmail_drafts",
     label: "Gmail drafts",
-    usedFor: "Let the assistant save reply drafts for you to review. It never sends them",
+    usedFor: "Let Nila save reply drafts for you to review. It never sends them",
     scopes: [`${G}/gmail.compose`],
     alsoAccepted: [`${G}/gmail.modify`, "https://mail.google.com/"],
     optional: true,
@@ -66,7 +66,7 @@ export const SCOPE_GROUPS: ScopeGroup[] = [
     // Optional because transcripts only exist on paid Google Workspace plans, so many accounts have no use for it.
     id: "meet",
     label: "Meeting notes (Google Meet)",
-    usedFor: "Let the assistant read your recent meetings and their transcripts. It can't join, record or change a meeting",
+    usedFor: "Let Nila read your recent meetings and their transcripts. It can't join, record or change a meeting",
     scopes: [`${G}/meetings.space.readonly`],
     alsoAccepted: [],
     optional: true,

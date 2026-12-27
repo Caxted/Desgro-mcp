@@ -206,7 +206,7 @@ export async function send(question: string): Promise<void> {
           ? "You've been signed out. Refresh the page to sign in again."
           : typeof body.message === "string"
             ? body.message
-            : "Couldn't reach the assistant. Try again in a moment.",
+            : "Couldn't reach Nila. Try again in a moment.",
       }));
       return;
     }

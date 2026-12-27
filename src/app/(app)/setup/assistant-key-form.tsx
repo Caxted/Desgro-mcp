@@ -77,7 +77,7 @@ export default function AssistantKeyForm({
   const form = (
     <form onSubmit={save} className="keyform">
       <label htmlFor="anthropic-key" className="keyform-label">
-        {source ? "New assistant key" : "Your assistant key"}
+        {source ? "New key for Nila" : "Your key for Nila"}
       </label>
       <input
         id="anthropic-key"
@@ -134,7 +134,7 @@ export default function AssistantKeyForm({
           </p>
           <div className="btn-row">
             <LinkButton href="/chat" variant="primary">
-              Open the assistant
+              Open Nila
             </LinkButton>
             <button type="button" className="btn btn-secondary" onClick={() => setEditing(true)} disabled={demo}>
               Replace key
@@ -155,7 +155,7 @@ export default function AssistantKeyForm({
                 </button>
               ))}
           </div>
-          {confirmRemove && <p className="muted small">The assistant stops working until you paste a key again. Nothing else is lost.</p>}
+          {confirmRemove && <p className="muted small">Nila stops working until you paste a key again. Nothing else is lost.</p>}
         </>
       )}
 

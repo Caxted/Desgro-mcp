@@ -67,7 +67,7 @@ export default function ChatPanel({ initialQuestion, voice }: { initialQuestion:
       <div className="chat-log" role="log" aria-live="polite" aria-label="Conversation">
         {empty && (
           <div className="chat-empty">
-            <p className="chat-empty-title">How can I help today?</p>
+            <p className="chat-empty-title">Hi, I&apos;m Nila. How can I help today?</p>
             <p className="muted">Ask in your own words. I can look at your calendar, your email and your tracker.</p>
             <ul className="prompts">
               {SUGGESTIONS.map((s) => (
@@ -146,7 +146,7 @@ export default function ChatPanel({ initialQuestion, voice }: { initialQuestion:
       </form>
 
       <p className="chat-foot muted small">
-        The assistant can make mistakes, so check anything important.
+        Nila can make mistakes, so check anything important.
         {!empty && (
           <>
             {" "}

@@ -52,7 +52,7 @@ export async function openToolbox(server: McpServer = buildServer()): Promise<To
     has: (name) => names.has(name),
     isReadOnly: (name) => readOnly.has(name),
     async call(name, args) {
-      if (!names.has(name)) return { text: "That isn't something the assistant can do.", isError: true };
+      if (!names.has(name)) return { text: "That isn't something Nila can do.", isError: true };
       try {
         const result = await client.callTool({ name, arguments: args });
         const content = Array.isArray(result.content) ? result.content : [];

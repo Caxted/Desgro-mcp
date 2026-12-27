@@ -8,7 +8,7 @@ import ChatPanel from "./chat-panel";
 
 export const dynamic = "force-dynamic";
 
-export const metadata = { title: "Assistant · DesGro Daily" };
+export const metadata = { title: "Nila · DesGro Daily" };
 
 /** What the assistant can do, in the words an owner would use. Shown beside the chat on wide screens. */
 const CAN_DO: { icon: IconName; title: string; text: string }[] = [
@@ -33,8 +33,8 @@ export default async function ChatPage({
     <div className="page page-chat">
       <header className="page-head">
         <div>
-          <h1>Assistant</h1>
-          <p className="sub">Ask about your day in plain words. It can look things up and line up changes for your OK.</p>
+          <h1 translate="no">Nila</h1>
+          <p className="sub">Your AI assistant. Ask about your day in plain words. It can look things up and line up changes for your OK.</p>
         </div>
       </header>
 
@@ -45,7 +45,7 @@ export default async function ChatPage({
           ) : (
             <Card title="One more step to switch this on" icon="sparkle">
               <p className="muted">
-                The assistant runs on your own {company} key, and none has been added yet. Paste it in Setup (step 4). It takes a
+                Nila runs on your own {company} key, and none has been added yet. Paste it in Setup (step 4). It takes a
                 couple of minutes, and you only do it once.
               </p>
               <div className="btn-row">
@@ -57,7 +57,7 @@ export default async function ChatPage({
           )}
         </div>
 
-        <aside className="chat-rail" aria-label="What the assistant can do">
+        <aside className="chat-rail" aria-label="What Nila can do">
           <h2 className="rail-title">What it can do</h2>
           <ul className="rail-list">
             {CAN_DO.map((c) => (

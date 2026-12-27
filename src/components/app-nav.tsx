@@ -15,12 +15,12 @@ import { initials } from "@/lib/format";
  * is visible at a time (CSS), so a screen reader hears each link once.
  */
 
-type Item = { href: string; label: string; icon: IconName; match: (path: string) => boolean; hideInDemo?: boolean };
+type Item = { href: string; label: string; icon: IconName; match: (path: string) => boolean; hideInDemo?: boolean; isName?: boolean };
 
 const ITEMS: Item[] = [
   { href: "/", label: "Today", icon: "home", match: (p) => p === "/" },
   { href: "/accounts", label: "Accounts", icon: "rupee", match: (p) => p.startsWith("/accounts") },
-  { href: "/chat", label: "Assistant", icon: "sparkle", match: (p) => p.startsWith("/chat"), hideInDemo: true },
+  { href: "/chat", label: "Nila", isName: true, icon: "sparkle", match: (p) => p.startsWith("/chat"), hideInDemo: true },
   { href: "/setup", label: "Setup", icon: "sliders", match: (p) => p.startsWith("/setup") },
 ];
 
@@ -41,14 +41,14 @@ function Links({ variant, demo }: { variant: "side" | "tab"; demo: boolean }) {
         return variant === "side" ? (
           <Link key={i.href} href={hrefFor(i, demo)} className="side-link" aria-current={here ? "page" : undefined}>
             <Icon name={i.icon} size={19} />
-            <span>{i.label}</span>
+            <span translate={i.isName ? "no" : undefined}>{i.label}</span>
           </Link>
         ) : (
           <Link key={i.href} href={hrefFor(i, demo)} className="tab" aria-current={here ? "page" : undefined}>
             <span className="tab-icon">
               <Icon name={i.icon} size={22} />
             </span>
-            <span className="tab-label">{i.label}</span>
+            <span className="tab-label" translate={i.isName ? "no" : undefined}>{i.label}</span>
           </Link>
         );
       })}

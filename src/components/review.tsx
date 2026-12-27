@@ -33,7 +33,7 @@ export function Review({ preview }: { preview: Preview }) {
 
       {preview.note && (
         <figure className="ai-note">
-          <figcaption>The assistant&rsquo;s note</figcaption>
+          <figcaption>Nila&rsquo;s note</figcaption>
           <blockquote>{preview.note}</blockquote>
         </figure>
       )}

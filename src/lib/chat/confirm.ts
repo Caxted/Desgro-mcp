@@ -8,7 +8,7 @@ export type Confirmed =
 const EXPIRED: Confirmed = {
   ok: false,
   status: 400,
-  message: "This confirmation has expired or isn't valid any more. Ask the assistant again.",
+  message: "This confirmation has expired or isn't valid any more. Ask Nila again.",
 };
 
 /** Plain messages we already wrote ourselves can be passed on. Anything else (Google's own wording) can't. */

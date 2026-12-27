@@ -50,7 +50,7 @@ async function liveEvent(eventId: string): Promise<GEvent> {
     if (status === 404 || status === 410) {
       throw new ProposalError(
         "There is no calendar event with that id (it may have been deleted). Get a current one from get_today_schedule or get_upcoming_events.",
-        "That event no longer exists (it may have been deleted), so nothing was changed. Ask the assistant to prepare the change again."
+        "That event no longer exists (it may have been deleted), so nothing was changed. Ask Nila to prepare the change again."
       );
     }
     throw toConnectionError(e, SERVICE);

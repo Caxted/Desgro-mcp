@@ -23,7 +23,7 @@ const BAD_LINK: Problem = {
   kind: "other",
   tone: "warn",
   title: "This link isn't valid any more",
-  body: "Approval links last 30 minutes and work once. Ask the assistant to prepare the change again.",
+  body: "Approval links last 30 minutes and work once. Ask Nila to prepare the change again.",
 };
 
 export async function approveAction(_previous: ApproveState, formData: FormData): Promise<ApproveState> {

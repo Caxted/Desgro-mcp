@@ -162,7 +162,7 @@ export default function TallyForm({ info, canSave, demo }: { info: TallyFormInfo
                 </button>
               ))}
           </div>
-          {confirmRemove && <p className="muted small">The accounts disappear from Today and from the assistant. Nothing in Tally is touched.</p>}
+          {confirmRemove && <p className="muted small">The accounts disappear from Today and from Nila. Nothing in Tally is touched.</p>}
           <details className="more">
             <summary>How stock, sales and purchases are sorted</summary>
             <WordsEditor words={words} onChange={setWords} disabled={working !== "" || demo || info.source === "env"} />

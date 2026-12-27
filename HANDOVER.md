@@ -14,7 +14,7 @@ The app is built for **one business** (one owner's Google connection). That is t
 | 1 | **The Google account** whose Calendar, Gmail and Sheets the app should use | The app acts as this account |
 | 2 | **A Google Cloud project** (console.cloud.google.com) | Holds the "Sign in / Connect Google" permission screen |
 | 3 | **A Vercel account / team** (vercel.com) | Hosts the site. For a business, use a paid (Pro) plan; Vercel's free plan is for personal, non-commercial use |
-| 4 | **An Anthropic account with billing** (console.anthropic.com) | The Assistant page is billed to whoever owns this key |
+| 4 | **An Anthropic account with billing** (console.anthropic.com) | The Nila page is billed to whoever owns this key |
 
 - [ ] Client has all four, and you have been added as a **member** (not owner) wherever you still need to help.
 
@@ -95,12 +95,12 @@ Then **redeploy** so the settings take effect.
 1. Open the site → **Sign in with Google** (their account).
 2. **Setup → Connect Google** → approve. They land back on Setup with "Google is connected".
 3. **Setup → Create the tracker sheet.** Setup then shows the sheet as ready.
-4. Setup → **Switch on the assistant**: the client creates a key at console.anthropic.com (API keys → Create key, with a little credit added under Billing), pastes it into the box and presses **Save key**. The site checks it with Anthropic (free), then the step says **Ready** and shows only the last four characters. Tell them to set a **monthly spend limit** in the Anthropic console. The key can be replaced or removed there at any time.
+4. Setup → **Switch on Nila**: the client creates a key at console.anthropic.com (API keys → Create key, with a little credit added under Billing), pastes it into the box and presses **Save key**. The site checks it with Anthropic (free), then the step says **Ready** and shows only the last four characters. Tell them to set a **monthly spend limit** in the Anthropic console. The key can be replaced or removed there at any time.
 5. *(Optional)* **Gmail drafts → Allow**, only if they want the assistant to save reply drafts. (Google has no "drafts only" permission, so this grant technically also allows sending. The app contains no code that sends mail, and a test enforces that.)
 
 6. *(Optional)* **Connect other AI apps → Create my connection key**, only if they want to use Claude Code or another MCP app. The key (starts with `dgmcp_`) is shown **once**, with a ready-made command containing this site's address. They copy it into a password manager and paste the command in a terminal. The site keeps only a fingerprint, so **nobody can look the key up later**: if it is lost, they press **Make a new key** (the old one stops working at once). **Remove key** switches it off.
 
-- [ ] Signed in · [ ] Google connected · [ ] Tracker sheet created · [ ] Assistant shows Ready
+- [ ] Signed in · [ ] Google connected · [ ] Tracker sheet created · [ ] Nila shows Ready
 
 ---
 
@@ -110,7 +110,7 @@ Then **redeploy** so the settings take effect.
 
 **Still first contact on the client's accounts** (so far only tested against fake Google and a **scripted stand-in for the model**): the real Anthropic answers, the Approve page changing a real event or cell, Connect Google through the browser on the live domain, and Vercel + Upstash. Use harmless test data and delete it afterwards.
 
-- [ ] **Assistant → "What's on my calendar today?"** It answers with no confirmation card.
+- [ ] **Nila → "What's on my calendar today?"** It answers with no confirmation card.
 - [ ] **"Add a task: handover test, due Friday."** A **Confirm** card appears with the task shown in plain words. Press **Not now**; nothing is added. Ask again, press **Confirm**; the task appears in the Tasks tab of the sheet. Press Confirm on the same card again: refused.
 - [ ] **"Move my <a test event> to 3pm."** The assistant shows a link to the review page. Open it, check the before/after, press **Approve**; the event moves in Google Calendar. Reopen the link: it says "This change was already handled".
 - [ ] **Open an old link after waiting 30+ minutes** (or just trust the test): it says "This link isn't valid any more".
@@ -126,7 +126,7 @@ Then **redeploy** so the settings take effect.
   - [ ] **Check connection** also lists the real **stock groups and sales and purchase ledger names**. Read them: the vehicle / spare parts / service split works by finding words in those names (the boxes under the list are prefilled with common words). Adjust the words so each of the client's names lands in the right bucket.
   - [ ] Save, then open **Today**: **Your business** is at the top with each company's card (above **Your day**). Compare **Cash and bank**, **Customers owe you** (Sundry Debtors), **You owe suppliers** (Sundry Creditors) and **Sales this year** with TallyPrime's Balance Sheet / Trial Balance for the same date.
   - [ ] Compare the **profit or loss** with TallyPrime's own *Profit & Loss A/c* for the year so far. They should match to the rupee. If they don't, note both numbers and the card's warning line: the usual causes are stock valued differently, custom primary groups (only the standard six are counted), or a company whose year doesn't start on 1 April.
-  - [ ] Ask the assistant "How is <company> doing this year?" and "Which customers owe us the most?"
+  - [ ] Ask Nila "How is <company> doing this year?" and "Which customers owe us the most?"
   - [ ] Open the **Accounts** page and go through the tabs for each company. Compare with TallyPrime: **Stock** total with *Stock Summary* (and the vehicle / spare split with the stock groups), **Sales & purchases** totals with the sales and purchase registers (they should equal the profit and loss's sales and purchases), **Fixed assets** with the Balance Sheet's fixed assets. A heading called **Other (not matched)** means some names matched no word: change the words in Setup (*How stock, sales and purchases are sorted*) until it empties.
   - [ ] **Quantities** show as "3 Nos" when Tally gives a closing balance in that form. If a quantity looks wrong or missing, note the item and what TallyPrime shows.
   - [ ] **Receipts and payments are not built** (they need a voucher export that couldn't be checked without a real Tally). Ask for them after the points above are confirmed.
@@ -148,7 +148,7 @@ Then **redeploy** so the settings take effect.
 
 ## H. What to tell the client (short version)
 
-- **Open the site, sign in.** Today shows what needs them now. **Assistant** answers questions in plain English.
+- **Open the site, sign in.** Today shows what needs them now. **Nila**, the AI assistant, answers questions in plain English.
 - The assistant **never changes anything on its own**: anything that adds or edits shows a card with **Confirm / Not now**. Bigger changes (moving events, editing sheet cells, saving a draft) open a review page first.
 - It **cannot send emails**.
 - **Connecting other AI apps is optional** (Setup → Connect other AI apps). The key is theirs: shown once, kept only as a fingerprint. Treat it like a password, because it opens their calendar, sheet and inbox to whichever app holds it. If it leaks or is lost: **Make a new key**.
@@ -166,10 +166,10 @@ Then **redeploy** so the settings take effect.
 | "Google is not connected yet" | Nothing saved, or `SESSION_SECRET` was changed | Setup → **Connect Google** |
 | Connect Google must be pressed **every week** | Consent screen is still in **Testing** | Section B step 2: publish it (or use Internal) |
 | Setup shows "This site can't remember your settings yet" | No Upstash storage connected | Section D, then redeploy |
-| Assistant says "One more step to switch this on" | No key pasted yet (or it was removed) | Setup → step 4 → paste the key |
+| Nila says "One more step to switch this on" | No key pasted yet (or it was removed) | Setup → step 4 → paste the key |
 | "Anthropic didn't accept that key" when saving | Key copied incompletely, deleted, or switched off in the Anthropic console | Create a new key and paste it again |
-| Assistant worked, then says Anthropic refused the key | The key was deleted or the account is blocked; or `SESSION_SECRET` was changed (saved secrets become unreadable) | Paste a key again in Setup → step 4 |
-| Assistant says the key was refused | Wrong or revoked key | Make a new key in console.anthropic.com |
+| Nila worked, then says Anthropic refused the key | The key was deleted or the account is blocked; or `SESSION_SECRET` was changed (saved secrets become unreadable) | Paste a key again in Setup → step 4 |
+| Nila says the key was refused | Wrong or revoked key | Make a new key in console.anthropic.com |
 | Claude Code says "Connecting other apps isn't switched on" (503) | No connection key has been made (or it was removed) | Setup → **Connect other AI apps** → **Create my connection key** |
 | Claude Code gets "Unauthorized" (401) | Old or wrong key, or a new key was made since, or `SESSION_SECRET` was changed | Make a new key in Setup and run the new command (`claude mcp remove desgro` first if it already exists) |
 | They lost the connection key | It can't be read back, by design | Setup → **Make a new key**. The old one stops at once |

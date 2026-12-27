@@ -17,14 +17,14 @@ const INVALID: Problem = {
   kind: "other",
   tone: "warn",
   title: "This link isn't valid any more",
-  body: "Approval links last 30 minutes and work once. Ask the assistant to prepare the change again.",
+  body: "Approval links last 30 minutes and work once. Ask Nila to prepare the change again.",
 };
 
 const USED: Problem = {
   kind: "other",
   tone: "info",
   title: "This change was already handled",
-  body: "This link has been used. If you still want it, ask the assistant to prepare it again.",
+  body: "This link has been used. If you still want it, ask Nila to prepare it again.",
 };
 
 /** The shared store couldn't say whether this link was used. Nothing is applied unless that is known. */

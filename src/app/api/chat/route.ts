@@ -33,11 +33,11 @@ export async function POST(req: NextRequest) {
     assistant = await openAssistant();
   } catch (e) {
     console.error("[assistant] Couldn't read the assistant key:", errorForLog(e));
-    return json({ error: "storage", message: "The assistant couldn't load its settings just now. Try again in a minute." }, 503);
+    return json({ error: "storage", message: "Nila couldn't load its settings just now. Try again in a minute." }, 503);
   }
   if (!secret || !assistant) {
     const { company } = PROVIDER_INFO[await getProvider()];
-    return json({ error: "not_configured", message: `The assistant needs your ${company} key. Open Setup and add it in step 4.` }, 503);
+    return json({ error: "not_configured", message: `Nila needs your ${company} key. Open Setup and add it in step 4.` }, 503);
   }
   const { client, model } = assistant;
 

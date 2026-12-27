@@ -30,7 +30,7 @@ export default function AiChooser({ current, disabled }: { current: Provider; di
 
   return (
     <fieldset className="choices" disabled={disabled || working !== null}>
-      <legend className="keyform-label">Which AI should the assistant use?</legend>
+      <legend className="keyform-label">Which AI should Nila use?</legend>
       {PROVIDERS.map((p) => (
         <label key={p} className={(working ?? current) === p ? "choice on" : "choice"}>
           <input type="radio" name="ai" checked={(working ?? current) === p} onChange={() => void choose(p)} />

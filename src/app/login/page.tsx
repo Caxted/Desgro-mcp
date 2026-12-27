@@ -28,7 +28,7 @@ const PITCH: { icon: IconName; text: string }[] = [
   { icon: "calendar", text: "Today's schedule, with a one-tap Join for video calls" },
   { icon: "mail", text: "The emails that are waiting on your answer" },
   { icon: "list", text: "Tasks and follow-ups from your own sheet" },
-  { icon: "sparkle", text: "An assistant that looks things up and lines up changes for your OK" },
+  { icon: "sparkle", text: "Nila, an AI assistant that looks things up and lines up changes for your OK" },
 ];
 
 export default async function LoginPage({

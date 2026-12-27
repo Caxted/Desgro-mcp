@@ -3,7 +3,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "DesGro Daily",
-  description: "Your day in one place: schedule, emails to answer, and tasks, with an assistant to help.",
+  description: "Your day in one place: schedule, emails to answer, and tasks, with Nila, your AI assistant, to help.",
   robots: { index: false, follow: false },
   applicationName: "DesGro Daily",
   appleWebApp: { capable: true, title: "DesGro Daily", statusBarStyle: "default" },

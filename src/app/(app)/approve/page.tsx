@@ -109,7 +109,7 @@ export default async function ApprovePage({
       </section>
 
       <p className="footer-note">
-        The assistant can only suggest changes. Nothing happens until you approve it here.
+        Nila can only suggest changes. Nothing happens until you approve it here.
       </p>
     </div>
   );

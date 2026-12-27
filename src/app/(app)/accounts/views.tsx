@@ -258,7 +258,7 @@ export function BalancesView({ books, group, company, demo }: View & { group: st
         title={all ? "Biggest balances" : active.label}
         icon="rupee"
         aside={<span>{all ? `${v.ledger_count} ledgers` : `${v.ledger_count} · ${drcr(v.total)}`}</span>}
-        foot={v.truncated ? `Showing ${v.ledgers.length} of ${v.ledger_count}. Ask the assistant for the rest.` : undefined}
+        foot={v.truncated ? `Showing ${v.ledgers.length} of ${v.ledger_count}. Ask Nila for the rest.` : undefined}
       >
         {v.ledgers.length === 0 ? (
           <Empty>No balances here.</Empty>

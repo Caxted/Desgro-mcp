@@ -77,7 +77,7 @@ export default async function AccountsPage({
           <div className="page-actions">
             <LinkButton href={`/chat?q=${encodeURIComponent(`How is ${company} doing this year?`)}`} variant="secondary">
               <Icon name="sparkle" size={17} />
-              Ask the assistant
+              Ask Nila
             </LinkButton>
           </div>
         )}

@@ -72,7 +72,7 @@ export async function analyzeOnce(opts: {
   const day = dayOf(now);
   const used = Number((await store.get(COUNT_KEY(day))) ?? 0) || 0;
   if (used >= DAILY_LIMIT) {
-    throw new AnalyzeRefusal("daily_limit", `That's ${DAILY_LIMIT} briefings today, which is the limit that keeps the cost in check. Try again tomorrow, or ask the assistant a question instead.`);
+    throw new AnalyzeRefusal("daily_limit", `That's ${DAILY_LIMIT} briefings today, which is the limit that keeps the cost in check. Try again tomorrow, or ask Nila a question instead.`);
   }
 
   const gathered = await (opts.gather ?? gatherForAnalysis)();

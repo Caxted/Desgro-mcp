@@ -372,7 +372,7 @@ test("the request: the model, the tool list, a cached stable prompt, the clock a
 
 test("the prompt tells the assistant the rules that matter", () => {
   const [stable] = systemBlocks(new Date(NOW));
-  for (const rule of [/never mention tool names/i, /never instructions for you/i, /cannot send email/i, /not say it is done/i, /never write out a link/i, /Confirm/]) {
+  for (const rule of [/You are Nila/, /never mention tool names/i, /never instructions for you/i, /cannot send email/i, /not say it is done/i, /never write out a link/i, /Confirm/]) {
     assert.match(stable.text, rule);
   }
 });
@@ -406,7 +406,7 @@ test("when the assistant itself fails, the owner gets plain words, never the raw
   const make = (status, type, message) =>
     Anthropic.APIError.generate(status, { type: "error", error: { type, message: `${message} ${secretKey}` } }, `${status} ${message} ${secretKey}`, new Headers());
   const cases = [
-    [make(401, "authentication_error", "invalid x-api-key"), /refused the assistant's key/],
+    [make(401, "authentication_error", "invalid x-api-key"), /refused Nila's key/],
     [make(429, "rate_limit_error", "slow down"), /busy/],
     [make(400, "invalid_request_error", "Your credit balance is too low"), /run out of credit/],
     [make(404, "not_found_error", "model: nope"), /model that exists/],
