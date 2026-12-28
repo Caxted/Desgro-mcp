@@ -212,21 +212,33 @@ How the key behaves:
 
 - It is stored **only as a fingerprint** (an HMAC made with `SESSION_SECRET`). Nobody can read it back,
   so if it is lost the answer is **Make a new key**: the old one stops working at once, in every app using it.
-- **Remove key** switches connecting other apps off. While there is no key, `/api/mcp` answers
-  "Connecting other apps isn't switched on" (HTTP 503); with a wrong key it answers 401.
+- **Remove key** switches connecting other apps off. With no key or a wrong one, `/api/mcp` answers 401 and says where Claude can sign in.
 - Changing `SESSION_SECRET` also invalidates a saved key (the fingerprint can no longer be checked): make a new one.
 - The old `MCP_API_KEY` environment variable still works as a fallback **until** a key is made in Setup; after
   that only the Setup key works. New deployments leave it out.
 - Quick writes made through MCP tools (for example `add_task`) skip the Confirm card, because
   there is no chat to show it in. Edits to events, sheets and drafts still wait for approval on the review page.
 
-## 6. Connect Claude.ai (optional)
+## 6. Use it inside Claude (optional)
 
-Not verified. Settings → Connectors → Add custom connector → paste the same
-`https://your-app.vercel.app/api/mcp` URL. Claude.ai's custom connector flow
-currently expects OAuth *or* lets you set a custom header; if it offers the header,
-use `Authorization: Bearer dgmcp_...` with the key from Setup. If it only offers OAuth
-sign-in, it can't connect to this server yet. Claude Code is the supported path for now.
+The owner can ask about the business in their own Claude app (web, desktop, phone), on their own Claude plan, with no API
+credit. Nila on this site is separate and still needs its own key.
+
+1. **Setup → Use it inside Claude**: copy the address (`https://your-app.vercel.app/api/mcp`).
+2. In Claude: **Customize → Connectors → Add → Add custom connector**, paste it, press **Connect**.
+3. This site opens and asks. Press **Allow reading**.
+
+How it is kept safe (`src/lib/claude/oauth.ts`):
+
+- OAuth with PKCE. Only an address in `ALLOWED_EMAILS`, signed in here, can press Allow.
+- Answers go only to Claude's own callback addresses, which are fixed in the code. No client details are stored.
+- **Reading only.** Tools that add, complete, create or propose anything are not offered to this connection.
+- Codes work once, for two minutes. Access tokens last an hour. Refresh tokens change on every use, and a late reuse ends the
+  connection. The whole connection ends after 90 days.
+- There is one connection at a time. **Disconnect Claude** in Setup works at once, and so does taking the address off `ALLOWED_EMAILS`.
+- What Claude reads goes into the chats of that Claude account.
+
+**Not yet tried with the real claude.ai.** It is tested against a stand-in that follows Anthropic's connector documentation.
 
 ## What's here / what's not
 
@@ -454,6 +466,8 @@ src/
     api/setup/anthropic-key/  # saves / removes the Assistant's Anthropic key (session required, checked with Anthropic first)
     api/setup/keys/           # saves / removes an OpenAI, Gemini or Sarvam key (session required, checked first)
     api/setup/ai/             # saves which AI the assistant uses (session required)
+    api/oauth/, .well-known/  # how the owner's Claude account signs in (lib/claude/oauth.ts); (app)/connect-claude is the Allow page
+    api/setup/claude/         # disconnects Claude (session required)
     api/setup/mcp-key/        # makes / removes the connection key other AI apps use (session required)
     api/tally/push/           # where the add-on inside Tally delivers figures (its own Bearer key, takes data in only)
     api/setup/tally-push/     # makes / removes that key (session required)
@@ -545,7 +559,7 @@ tests/                        # `npm test` — no network or Google account need
 ## Testing
 
 ```bash
-npm test        # 353 tests: sessions, allow-list, storage + sealed tokens and keys, Gmail, edits + approval flow, reminders, MCP tools, Tally (against a pretend Tally server), the Assistant (scripted fake model), ChatGPT, Gemini and Sarvam (stand-ins), UI helpers
+npm test        # 367 tests: sessions, allow-list, storage + sealed tokens and keys, Gmail, edits + approval flow, reminders, MCP tools, Tally (against a pretend Tally server), the Assistant (scripted fake model), ChatGPT, Gemini and Sarvam (stand-ins), UI helpers
 npm run lint
 npx tsc --noEmit
 ```

@@ -3,6 +3,7 @@ import { Icon } from "@/components/icons";
 import { Callout, Card, LinkButton, Pill } from "@/components/ui";
 import { appUrl, requireSession } from "@/lib/auth";
 import { chatConfigured } from "@/lib/chat/config";
+import { claudeConnection } from "@/lib/claude/oauth";
 import { loadStatus, trackerConfigured } from "@/lib/dashboard-data";
 import { shortDate } from "@/lib/format";
 import { MODEL_PREFERENCES, PROVIDER_INFO } from "@/lib/ai/providers";
@@ -25,6 +26,7 @@ import { pushedCompanies, staleWarning } from "@/lib/tally/push";
 import AiChooser from "./ai-chooser";
 import AssistantKeyForm from "./assistant-key-form";
 import BootstrapButton from "./bootstrap-button";
+import ClaudeConnection from "./claude-connection";
 import McpKeyForm from "./mcp-key-form";
 import ServiceKeyForm from "./service-key-form";
 import TallyForm, { TallyWords } from "./tally-form";
@@ -60,6 +62,7 @@ export default async function SetupPage({
   const mcpInfo = demo ? null : await mcpKeyInfo();
   const tally = demo ? null : await tallyInfo();
   const push = await loadPush(demo);
+  const claude = demo ? null : await claudeConnection();
   const receiving = tally === null && push.companies.length > 0;
   const tallyDone = Boolean(tally && tally.companies.length > 0) || receiving;
 
@@ -292,6 +295,21 @@ export default async function SetupPage({
         />
       </Card>
 
+      {/* ---------- optional: the owner's own Claude account ---------- */}
+      <Card id="claude" title="Use it inside Claude" icon="plug" aside={claude ? <Pill tone="ok">Connected</Pill> : <Pill>Optional</Pill>}>
+        <p className="muted">
+          Ask about your business in your own Claude app, on your own Claude plan. No API credit is needed. Claude can only read: it can&apos;t
+          add, change, delete or send anything. Nila on this site still needs its own key.
+        </p>
+        <ClaudeConnection
+          url={mcpUrl}
+          since={claude && shortDate(claude.since.slice(0, 10))}
+          until={claude && shortDate(claude.until.slice(0, 10))}
+          canSave={canSaveConnection()}
+          demo={demo}
+        />
+      </Card>
+
       {/* ---------- optional: other AI apps ---------- */}
       <Card id="connect" title="Connect other AI apps" icon="plug" aside={<Pill>Optional</Pill>}>
         <p className="muted">
@@ -309,8 +327,7 @@ export default async function SetupPage({
           <summary>Which apps work, and what can they do?</summary>
           <p>
             Claude Code works. So should any app that lets you add an MCP server over HTTP with a custom <code>Authorization</code>{" "}
-            header. The connection screen in Claude.ai or Claude Desktop may ask for a different kind of sign-in that this doesn&apos;t
-            support yet.
+            header. For the Claude app itself, use &ldquo;Use it inside Claude&rdquo; above: it needs no key and can only read.
           </p>
           <p>
             Apps connected this way can add tasks, follow-ups and new events straight away, without the Confirm step you get with

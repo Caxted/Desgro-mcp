@@ -9,8 +9,9 @@ import { SESSION_COOKIE, parseAllowedEmails, readSession, usableSecret } from "@
  */
 
 // Reachable without a session. /api/mcp and /api/tally/push are each protected by their own Bearer key instead.
+// /.well-known and /api/oauth are how Claude signs in: public by design, and they give nothing without the owner's Allow.
 // /manifest.webmanifest is the "install as an app" file: browsers fetch it without cookies, and it holds only the app's name and icons.
-const PUBLIC_PATHS = ["/login", "/api/auth", "/api/mcp", "/api/tally/push", "/manifest.webmanifest"];
+const PUBLIC_PATHS = ["/login", "/api/auth", "/api/mcp", "/api/tally/push", "/api/oauth", "/.well-known", "/manifest.webmanifest"];
 
 const isPublic = (pathname: string) =>
   PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));

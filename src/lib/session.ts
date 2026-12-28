@@ -38,7 +38,7 @@ export function usableSecret(raw: string | undefined): string | null {
  * `kind` is mixed into the signature, so a token minted for one purpose (say the
  * short-lived OAuth handshake cookie) can never be replayed as another (a session).
  */
-export type TokenKind = "session" | "oauth-tx" | "proposal" | "toolcall";
+export type TokenKind = "session" | "oauth-tx" | "proposal" | "toolcall" | "claude-code" | "claude-access" | "claude-refresh";
 
 function mac(kind: TokenKind, body: string, secret: string): Buffer {
   return createHmac("sha256", secret).update(`dg1.${kind}.`).update(body).digest();
