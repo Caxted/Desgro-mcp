@@ -10,9 +10,18 @@ import { ledgerView, profitAndLoss } from "@/lib/tally/books";
 import { fixedAssets, salesAndPurchases, stockView } from "@/lib/tally/details";
 import * as tally from "@/lib/tally/service";
 
-/** Builds a fresh server with every tool registered. Called once per HTTP request. */
-export function buildServer() {
+/**
+ * Builds a fresh server with its tools registered. Called once per HTTP request.
+ * `readOnly` is what the Claude connection gets: only tools that say they just look. The propose_ tools say so too
+ * (they only make an approval link), but they are the start of a change, so they are left out by name.
+ */
+export function buildServer({ readOnly = false }: { readOnly?: boolean } = {}) {
   const server = new McpServer({ name: "desgro-daily", version: "1.1.0" });
+  if (readOnly) {
+    const add = server.registerTool.bind(server) as (...args: unknown[]) => unknown;
+    server.registerTool = ((name: string, config: { annotations?: { readOnlyHint?: boolean } }, run: unknown) =>
+      config.annotations?.readOnlyHint === true && !name.startsWith("propose_") ? add(name, config, run) : undefined) as typeof server.registerTool;
+  }
 
   // Every tool says whether it changes anything. The in-app assistant runs read-only ones straight away
   // and asks the owner before running any other, so a tool with no annotation is treated as a change.
