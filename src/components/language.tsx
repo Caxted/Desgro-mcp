@@ -33,7 +33,8 @@ function readChoice(): Language {
     return "en-IN";
   }
 }
-const getLanguage = () => (chosen ??= readChoice());
+/** The language chosen at the top of the app. Browser only. */
+export const getLanguage = () => (chosen ??= readChoice());
 const serverLanguage = (): Language => "en-IN";
 
 function setLanguage(next: Language) {

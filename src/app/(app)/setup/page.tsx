@@ -218,8 +218,8 @@ export default async function SetupPage({
             connected. There is nothing to copy or paste.
           </p>
           <p>
-            Email drafts are optional. Google has no &ldquo;drafts only&rdquo; permission, so allowing them technically
-            also lets an app send email. This app never sends anything, which is why it&apos;s off unless you choose it.
+            Writing emails is optional. Allow it if you want Nila to reply to people for you. She shows you the whole
+            email first and it is sent only when you press Confirm or say &ldquo;send it&rdquo;.
           </p>
           <p>
             Meeting notes are optional too. They let Nila read your past Google Meet calls. Google only writes a

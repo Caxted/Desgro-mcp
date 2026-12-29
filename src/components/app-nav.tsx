@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Icon, type IconName } from "@/components/icons";
+import { MailAlerts } from "@/app/(app)/chat/mail-alerts";
 import { MeetingAlerts } from "@/components/meeting-alerts";
 import { initials } from "@/lib/format";
 
@@ -108,9 +109,14 @@ export function DemoBanner() {
   );
 }
 
-/** Pop-ups before meetings. Not in sample mode: that data isn't yours. */
+/** Pop-ups before meetings and word of new email. Not in sample mode: that data isn't yours. */
 export function AlertsHost() {
-  return useDemo() ? null : <MeetingAlerts />;
+  return useDemo() ? null : (
+    <>
+      <MeetingAlerts />
+      <MailAlerts />
+    </>
+  );
 }
 
 // ---------- the little account menu on phones ----------

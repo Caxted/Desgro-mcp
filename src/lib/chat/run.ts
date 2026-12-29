@@ -3,8 +3,15 @@ import { MAX_REPLY_TOKENS, MAX_TOOL_ROUNDS, takesEffort } from "@/lib/chat/confi
 import { errorForLog, plainAssistantError } from "@/lib/chat/errors";
 import type { ChatMessage } from "@/lib/chat/history";
 import { NotShowable, PENDING_TTL_S, createCallToken, describeCall, type Line } from "@/lib/chat/pending";
-import { systemBlocks } from "@/lib/chat/prompt";
+import { systemBlocks, type ChatContext } from "@/lib/chat/prompt";
+import { attachRef, choosePdfs, fingerprint, type Pdf } from "@/lib/chat/attach";
 import type { Toolbox } from "@/lib/chat/toolbox";
+import { DRAFTS_CONNECT_HREF } from "@/lib/problems";
+import { asksToSend, notReadyLine, owesPdf, refuses, wantsSent } from "@/lib/chat/voice-mail";
+import { NeedsEmailPermission, ProposalError } from "@/lib/edits/errors";
+import { prepareSend } from "@/lib/edits/gmail-send";
+import type { MadeFile } from "@/lib/pdf/tool";
+import { GoogleConnectionError } from "@/lib/google-errors";
 
 /** What the browser is told while an answer is being made, one JSON object per line. */
 export type ChatEvent =
@@ -20,8 +27,15 @@ export type ChatEvent =
       warnings: string[];
       expiresInMinutes: number;
     }
-  /** The assistant wants to make a small change: show these details and a Confirm button. */
-  | { type: "pending"; token: string; title: string; lines: Line[]; expiresInMinutes: number }
+  /**
+   * The assistant wants to make a small change: show these details and a Confirm button.
+   * `email` marks an email to send, which the owner may also confirm by saying "send it" (not when there is a warning).
+   */
+  | { type: "pending"; token: string; title: string; lines: Line[]; expiresInMinutes: number; email?: boolean; warnings?: string[]; replyTo?: string; attached?: string[] }
+  /** A finished PDF, whole. The browser keeps it; the server does not. */
+  | { type: "file"; name: string; pages: number; base64: string }
+  /** Google has to allow sending first: show a button to its page, which comes back to the chat. */
+  | { type: "allow"; url: string }
   | { type: "error"; message: string }
   | { type: "done" };
 
@@ -32,6 +46,11 @@ const STATUS: Record<string, string> = {
   get_upcoming_events: "Checking your calendar…",
   get_calendar_event: "Opening that event…",
   emails_needing_reply: "Looking through your email…",
+  read_new_emails: "Reading your new emails…",
+  describe_excel: "Looking through your Excel file…",
+  read_excel_rows: "Reading the rows…",
+  calculate_excel: "Working out the figures…",
+  make_pdf: "Making your PDF…",
   list_inbox: "Looking through your email…",
   search_emails: "Searching your email…",
   get_email: "Reading that email…",
@@ -43,6 +62,12 @@ const STATUS: Record<string, string> = {
   list_recent_meetings: "Looking at your recent meetings…",
   get_meeting_transcript: "Reading the meeting transcript…",
 };
+const NUDGE = {
+  pdf: "[Note from the app: The owner asked for a PDF and has not been given one, because you did not call the make_pdf tool in this answer. You CAN make PDFs with it, whatever was said earlier. Look up anything you still need, then call make_pdf now. Only if you truly must ask the owner something first, answer with only the word NOTHING.]",
+  email: "[Note from the app: No email is on the owner's screen, because you did not call the send_email tool in this answer. You CAN send email with it, and attach PDFs from this chat with attach_pdfs, whatever was said earlier. If they asked you to send something, or you told them an email is ready, call send_email now with the whole email (and reply_to_message_id if it is a reply). If you must ask them something first (such as the address), or no email was meant to be ready yet, answer with only the word NOTHING.]",
+};
+/** The same limit as the tool itself, so a card is never shown for an email it would then refuse. */
+const MAX_EMAIL_CHARS = 4000;
 const statusFor = (tool: string) => STATUS[tool] ?? (tool.startsWith("propose_") ? "Getting that ready…" : "Working on it…");
 
 export type RunOptions = {
@@ -50,9 +75,15 @@ export type RunOptions = {
   model: string;
   toolbox: Toolbox;
   history: ChatMessage[];
+  /** Where the PDF tool leaves what it made, if there is one (see buildServer). */
+  files?: MadeFile[];
+  /** PDFs from earlier in the chat that can go on an email. The browser has them. */
+  pdfs?: Pdf[];
   /** Signs the Confirm cards. */
   secret: string;
   emit: (event: ChatEvent) => void;
+  /** The language the app is set to and the Excel file that is open, if any. */
+  context?: ChatContext;
   now?: Date;
   signal?: AbortSignal;
 };
@@ -62,18 +93,36 @@ export type RunOptions = {
  * an answer (or hits the round limit). Anything that would change something is NOT run: it becomes a card.
  */
 export async function runChat(opts: RunOptions): Promise<void> {
-  const { client, model, toolbox, secret, emit, signal } = opts;
+  const { client, model, toolbox, secret, signal } = opts;
+  let said = "";
+  let cardShown = false;
+  /** Set once the assistant has been told to really make the email or PDF it only talked about. Its words are then not shown again. */
+  let nudged = false;
+  const question = opts.history[opts.history.length - 1]?.content.split("]\n").pop() ?? "";
+  let owed: "email" | "pdf" = "email";
+  let nothingToSend = false;
+  /** The first answer was "I can't": then what is said after putting it right does need to be heard. */
+  let refused = false;
+  let late = "";
+  let triedToSend = false;
+  const pdfs = [...(opts.pdfs ?? [])];
+  const emit = (event: ChatEvent) => {
+    if (event.type === "text") said += event.text;
+    if (event.type === "pending" || event.type === "approval" || event.type === "file" || event.type === "allow") cardShown = true;
+    opts.emit(event);
+  };
   const messages: Anthropic.MessageParam[] = opts.history.map((m) => ({ role: m.role, content: m.content }));
   let spoke = false;
 
   try {
     for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
       let breakAdded = false;
+      late = "";
       const stream = client.messages.stream(
         {
           model,
           max_tokens: MAX_REPLY_TOKENS,
-          system: systemBlocks(opts.now ?? new Date()),
+          system: systemBlocks(opts.now ?? new Date(), opts.context),
           tools: toolbox.tools,
           messages,
           ...(takesEffort(model) ? { output_config: { effort: "medium" as const } } : {}),
@@ -81,6 +130,7 @@ export async function runChat(opts: RunOptions): Promise<void> {
         { signal }
       );
       stream.on("text", (delta: string) => {
+        if (nudged) return void (late += delta);
         if (spoke && !breakAdded) {
           emit({ type: "text", text: "\n\n" }); // a new paragraph after the "let me check" before the lookup
         }
@@ -98,21 +148,42 @@ export async function runChat(opts: RunOptions): Promise<void> {
         emit({ type: "text", text: "\n\n(That answer got cut short. Try asking for a smaller piece.)" });
         break;
       }
-      if (reply.stop_reason !== "tool_use") break;
+      if (reply.stop_reason !== "tool_use") {
+        if (nudged) {
+          nothingToSend = reply.content.some((b) => b.type === "text" && /^\W*NOTHING\b/.test(b.text));
+          break;
+        }
+        if (cardShown) break;
+        refused = refuses(said);
+        if (toolbox.has("make_pdf") && owesPdf(question, said)) owed = "pdf";
+        else if (!toolbox.has("send_email") || !(asksToSend(said) || (refused && !triedToSend && wantsSent(question)))) break;
+        nudged = true;
+        messages.push({ role: "assistant", content: reply.content }, { role: "user", content: NUDGE[owed] });
+        continue;
+      }
 
       // The assistant turn goes back exactly as it came (the model's own notes included), then one answer per tool call.
       messages.push({ role: "assistant", content: reply.content });
       const results: Anthropic.ToolResultBlockParam[] = [];
       for (const block of reply.content) {
         if (block.type !== "tool_use") continue;
-        results.push(await answerToolCall(block, toolbox, secret, emit));
+        if (block.name === "send_email") triedToSend = true;
+        results.push(await answerToolCall(block, toolbox, secret, emit, pdfs));
+        for (const file of opts.files?.splice(0) ?? []) {
+          const data = Buffer.from(file.base64, "base64");
+          pdfs.push({ name: file.name, sha256: fingerprint(data), size: data.length });
+          emit({ type: "file", ...file });
+        }
       }
       messages.push({ role: "user", content: results });
+      if (nudged && !refused && cardShown) break; // the words were already said; only the email or PDF was missing
 
-      if (round === MAX_TOOL_ROUNDS - 1) {
+      if (round === MAX_TOOL_ROUNDS - 1 && !nudged) {
         emit({ type: "text", text: "\n\nI stopped here because that was taking too many steps. Ask me again, more simply, and I'll pick it up." });
       }
     }
+    if (refused && nudged && cardShown && late.trim()) emit({ type: "text", text: `\n\n${late.trim()}` });
+    if (nudged && !cardShown && !nothingToSend) emit({ type: "text", text: `\n\n${notReadyLine(said, owed)}` });
   } catch (e) {
     if (signal?.aborted) return; // the owner pressed Stop or closed the page
     console.error("[assistant]", errorForLog(e));
@@ -124,7 +195,8 @@ async function answerToolCall(
   block: Anthropic.ToolUseBlock,
   toolbox: Toolbox,
   secret: string,
-  emit: (event: ChatEvent) => void
+  emit: (event: ChatEvent) => void,
+  pdfs: Pdf[]
 ): Promise<Anthropic.ToolResultBlockParam> {
   const name = block.name;
   const args = block.input && typeof block.input === "object" && !Array.isArray(block.input) ? (block.input as Record<string, unknown>) : {};
@@ -140,6 +212,7 @@ async function answerToolCall(
   // ---- a change: never run here. Show the owner exactly what it would do, and wait for their button. ----
   if (!toolbox.isReadOnly(name)) {
     try {
+      if (name === "send_email") return reply(await offerEmail(args, secret, emit, pdfs));
       const { title, lines } = await describeCall(name, args);
       const token = createCallToken(name, args, secret);
       emit({ type: "pending", token, title, lines, expiresInMinutes: PENDING_TTL_S / 60 });
@@ -147,7 +220,11 @@ async function answerToolCall(
         "NOT DONE YET. The owner has been shown a card with these details and a Confirm button. Nothing changes unless they press it. Tell them what you lined up and that it is waiting for their Confirm. Do not say it is done."
       );
     } catch (e) {
-      if (e instanceof NotShowable) return reply(e.message, true);
+      if (e instanceof NeedsEmailPermission) {
+        emit({ type: "allow", url: `${DRAFTS_CONNECT_HREF}&next=/chat` });
+        return reply("Google hasn't been asked to let this app send email yet. The owner now sees an Allow button here. Tell them, in their language: press Allow, keep every box ticked on Google's page, and you will carry on by yourself when they are back. Nothing was sent.", true);
+      }
+      if (e instanceof NotShowable || e instanceof ProposalError || e instanceof GoogleConnectionError) return reply(e.message, true);
       throw e;
     }
   }
@@ -156,6 +233,43 @@ async function answerToolCall(
   emit({ type: "status", text: statusFor(name) });
   const out = await toolbox.call(name, args);
   return reply(showApprovalButton(out.text, emit), out.isError);
+}
+
+/** Some models write a line break as a backslash and an n. Only when there is no real one, so a file path isn't touched. */
+const lineBreaks = (body: string) => (body.includes("\n") ? body : body.replace(/(?:\\r)?\\n/g, "\n"));
+
+/** Works out the finished email first, so the card shows, and its token holds, exactly what would be sent. */
+async function offerEmail(input: Record<string, unknown>, secret: string, emit: (event: ChatEvent) => void, made: Pdf[]): Promise<string> {
+  emit({ type: "status", text: "Writing the email…" });
+  const list = (v: unknown) => (Array.isArray(v) ? v.map(String) : typeof v === "string" && v ? [v] : undefined);
+  const word = (v: unknown) => (typeof v === "string" && v ? v : undefined);
+  const prepared = await prepareSend({
+    to: list(input.to),
+    cc: list(input.cc),
+    subject: word(input.subject),
+    body: lineBreaks(word(input.body) ?? ""),
+    reply_to_message_id: word(input.reply_to_message_id),
+  });
+  const { warnings } = prepared;
+  const attached = choosePdfs(list(input.attach_pdfs) ?? [], made);
+  const args = { ...prepared.args, ...(attached.length ? { attach_pdfs: attached.map(attachRef) } : {}) };
+  // The words promise a file that isn't there: the owner should see that before it goes.
+  if (!attached.length && !args.reply_to_message_id && /\b(attached|enclosed|attachment)\b/i.test(args.body)) {
+    warnings.push("The message mentions an attachment, but nothing is attached.");
+  }
+  if (args.body.length > MAX_EMAIL_CHARS) throw new NotShowable(`The email is too long (${MAX_EMAIL_CHARS} characters at most). Shorten it.`);
+  const { title, lines } = await describeCall("send_email", args);
+  emit({ type: "pending", token: createCallToken("send_email", args, secret), title, lines, expiresInMinutes: PENDING_TTL_S / 60, email: true, warnings, replyTo: args.reply_to_message_id, attached: attached.map((p) => p.sha256) });
+  return JSON.stringify({
+    status: "NOT SENT YET. The owner can see this email with a Confirm button.",
+    to: args.to,
+    subject: args.subject,
+    attached: attached.map((p) => p.name),
+    warnings,
+    next: warnings.length
+      ? "Tell the owner who it is addressed to, what it says and the warning, in their language. If you can put the warning right yourself (say, by naming a PDF in attach_pdfs), call send_email again first. Otherwise they must check it and press Confirm. Do not say it is sent."
+      : "Tell the owner who it is to, what is attached and everything the email says, translated into the language they speak (they can already see the English, so do not repeat it), then ask whether to send it. They can say \"send it\" or press Confirm. Do not say it is sent.",
+  });
 }
 
 /**

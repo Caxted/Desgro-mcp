@@ -51,11 +51,11 @@ export const SCOPE_GROUPS: ScopeGroup[] = [
     alsoAccepted: [`${G}/gmail.modify`, "https://mail.google.com/"],
   },
   {
-    // Google has no "drafts only" permission: gmail.compose also allows sending. The app only ever
-    // saves drafts (nothing in the code calls send), which is why this is opt-in and spelled out.
+    // Google has no "drafts only" permission: gmail.compose also allows sending. The app sends
+    // only from the in-app chat, after the owner agrees to the email shown. Opt-in, and spelled out.
     id: "gmail_drafts",
-    label: "Gmail drafts",
-    usedFor: "Let Nila save reply drafts for you to review. It never sends them",
+    label: "Gmail drafts and sending",
+    usedFor: "Let Nila write emails for you. One is sent only after you see it and say yes",
     scopes: [`${G}/gmail.compose`],
     alsoAccepted: [`${G}/gmail.modify`, "https://mail.google.com/"],
     optional: true,

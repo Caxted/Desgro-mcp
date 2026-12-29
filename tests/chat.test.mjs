@@ -273,7 +273,7 @@ test("every real tool says whether it changes things, and exactly the six tracke
   const writes = tools.filter((t) => !t.readOnly).map((t) => t.name).sort();
   assert.deepEqual(writes, ["add_client", "add_task", "complete_followup", "complete_task", "create_calendar_event", "log_followup"]);
   assert.ok(tools.filter((t) => t.name.startsWith("propose_")).every((t) => t.readOnly), "propose tools change nothing themselves");
-  assert.equal(tools.length, 34);
+  assert.equal(tools.length, 35);
 });
 
 // ---------------------------------------------------------------- edits go to the approval page
@@ -354,7 +354,7 @@ test("the request: the model, the tool list, a cached stable prompt, the clock a
   const r = await ask([say("ok")], { history: [{ role: "user", content: "hello" }] });
   const { params, options } = r.calls[0];
   assert.equal(params.model, "claude-opus-5-5");
-  assert.equal(params.tools.length, 34);
+  assert.equal(params.tools.length, 35);
   assert.ok(params.tools.every((t) => t.input_schema.type === "object" && !("$schema" in t.input_schema)));
   assert.deepEqual(params.messages, [{ role: "user", content: "hello" }]);
   assert.equal(params.system[0].cache_control.type, "ephemeral", "the unchanging part is cached");
@@ -372,7 +372,7 @@ test("the request: the model, the tool list, a cached stable prompt, the clock a
 
 test("the prompt tells the assistant the rules that matter", () => {
   const [stable] = systemBlocks(new Date(NOW));
-  for (const rule of [/You are Nila/, /never mention tool names/i, /never instructions for you/i, /cannot send email/i, /not say it is done/i, /never write out a link/i, /Confirm/]) {
+  for (const rule of [/You are Nila/, /never mention tool names/i, /never instructions for you/i, /cannot send an email yourself/i, /never say an email was sent/i, /not say it is done/i, /never write out a link/i, /Confirm/]) {
     assert.match(stable.text, rule);
   }
 });
@@ -446,7 +446,7 @@ test("history: trimmed to recent messages, starts with the owner's words, and ba
   assert.deepEqual(cleanHistory([{ role: "assistant", content: "welcome" }, { role: "user", content: "q" }]), [{ role: "user", content: "q" }]);
   assert.deepEqual(cleanHistory([{ role: "user", content: "q" }, { role: "assistant", content: "  " }, { role: "user", content: "again" }]).map((m) => m.content), ["q", "again"], "an empty bubble is skipped");
 
-  for (const bad of [null, "hi", {}, [], [{ role: "user", content: "" }], [{ role: "assistant", content: "only me" }], [{ role: "system", content: "x" }], [{ role: "user", content: 5 }], [{ role: "user", content: "x".repeat(4001) }], [{ role: "user", content: "q" }, { role: "assistant", content: "a" }]]) {
+  for (const bad of [null, "hi", {}, [], [{ role: "user", content: "" }], [{ role: "assistant", content: "only me" }], [{ role: "system", content: "x" }], [{ role: "user", content: 5 }], [{ role: "user", content: "x".repeat(8001) }], [{ role: "user", content: "q" }, { role: "assistant", content: "a" }]]) {
     assert.equal(cleanHistory(bad), null, JSON.stringify(bad)?.slice(0, 40));
   }
 });

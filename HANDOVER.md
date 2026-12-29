@@ -96,7 +96,7 @@ Then **redeploy** so the settings take effect.
 2. **Setup → Connect Google** → approve. They land back on Setup with "Google is connected".
 3. **Setup → Create the tracker sheet.** Setup then shows the sheet as ready.
 4. Setup → **Switch on Nila**: the client creates a key at console.anthropic.com (API keys → Create key, with a little credit added under Billing), pastes it into the box and presses **Save key**. The site checks it with Anthropic (free), then the step says **Ready** and shows only the last four characters. Tell them to set a **monthly spend limit** in the Anthropic console. The key can be replaced or removed there at any time.
-5. *(Optional)* **Gmail drafts → Allow**, only if they want the assistant to save reply drafts. (Google has no "drafts only" permission, so this grant technically also allows sending. The app contains no code that sends mail, and a test enforces that.)
+5. *(Optional)* **Gmail drafts and sending → Allow**, if they want Nila to write and send emails. Each email is shown in full and goes only after they press **Confirm and send** or say "send it".
 
 6. *(Optional)* **Connect other AI apps → Create my connection key**, only if they want to use Claude Code or another MCP app. The key (starts with `dgmcp_`) is shown **once**, with a ready-made command containing this site's address. They copy it into a password manager and paste the command in a terminal. The site keeps only a fingerprint, so **nobody can look the key up later**: if it is lost, they press **Make a new key** (the old one stops working at once). **Remove key** switches it off.
 
@@ -151,7 +151,7 @@ Then **redeploy** so the settings take effect.
 
 - **Open the site, sign in.** Today shows what needs them now. **Nila**, the AI assistant, answers questions in plain English.
 - The assistant **never changes anything on its own**: anything that adds or edits shows a card with **Confirm / Not now**. Bigger changes (moving events, editing sheet cells, saving a draft) open a review page first.
-- It **cannot send emails**.
+- It **sends an email only after they agree** to the one on screen, by pressing **Confirm and send** or saying "send it". It says when new mail arrives **only while the site is open in a browser tab**.
 - **Connecting other AI apps is optional** (Setup → Connect other AI apps). The key is theirs: shown once, kept only as a fingerprint. Treat it like a password, because it opens their calendar, sheet and inbox to whichever app holds it. If it leaks or is lost: **Make a new key**.
 - Chat history stays **in that browser only**. "Start a new chat" wipes it.
 - Costs: Vercel and Upstash on their plans, plus **Anthropic usage**, which grows with how much they chat. Check usage in console.anthropic.com.

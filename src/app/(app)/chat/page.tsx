@@ -13,7 +13,9 @@ export const metadata = { title: "Nila · DesGro Daily" };
 /** What the assistant can do, in the words an owner would use. Shown beside the chat on wide screens. */
 const CAN_DO: { icon: IconName; title: string; text: string }[] = [
   { icon: "calendar", title: "Your calendar", text: "What's on today or this week, find a free slot, set up or move a meeting." },
-  { icon: "mail", title: "Your email", text: "Which emails need an answer. It can write a draft and leave it in Gmail. It never sends." },
+  { icon: "mail", title: "Your email", text: "What each new email says and whether it needs an answer. It tells you when new mail comes, writes your reply, and sends it only after you say yes." },
+  { icon: "check", title: "PDF reports", text: "Ask for a PDF of your Excel file, your emails or your day. It comes with tables, totals and page numbers, ready to print or share." },
+  { icon: "sheet", title: "Your Excel files", text: "Open a file and it explains every tab, adds things up and answers questions. It never changes the file." },
   { icon: "list", title: "Your tracker", text: "Add tasks and follow-ups, mark them done, change a due date." },
   { icon: "video", title: "Your meetings", text: "What was decided in a recent Google Meet, and the action items." },
 ];
@@ -24,7 +26,7 @@ export default async function ChatPage({
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
   await requireSession("/chat");
-  const { q } = await searchParams;
+  const { q, allowed } = await searchParams;
   const prefill = typeof q === "string" ? q.slice(0, 300) : "";
   const voice = Boolean(await getServiceKey("sarvam").catch(() => null));
   const { company } = PROVIDER_INFO[await getProvider()];
@@ -41,7 +43,7 @@ export default async function ChatPage({
       <div className="chat-layout">
         <div className="chat-main">
           {(await chatConfigured()) ? (
-            <ChatPanel initialQuestion={prefill} voice={voice} />
+            <ChatPanel initialQuestion={prefill} voice={voice} allowed={allowed === "yes" || allowed === "no" ? allowed : undefined} />
           ) : (
             <Card title="One more step to switch this on" icon="sparkle">
               <p className="muted">

@@ -28,7 +28,7 @@ There are two separate Google connections, on purpose:
 | | What it is | What it can see | Where it lives |
 |---|---|---|---|
 | **Sign in with Google** | Proves *who is using the dashboard* | Your name and email only | A signed, HttpOnly cookie (7 days) |
-| **Connect Google** | Lets the app act on *your* Sheets / Calendar / Gmail | Sheets, Calendar, Gmail (read-only; email drafts are an optional extra) | Saved **encrypted** in the app's storage (see "Storage" below). Nothing to copy or paste |
+| **Connect Google** | Lets the app act on *your* Sheets / Calendar / Gmail | Sheets, Calendar, Gmail (read-only; writing emails is an optional extra) | Saved **encrypted** in the app's storage (see "Storage" below). Nothing to copy or paste |
 
 Only addresses listed in `ALLOWED_EMAILS` can sign in. That matters: the app uses
 **one** stored Google connection (the owner's), so everyone who can sign in sees the
@@ -158,7 +158,18 @@ everything else.
   (a title plus plain lines such as "Task", "Client", "Due"), built from the real change and not from the model's wording.
   Nothing happens until the owner presses **Confirm** (or **Not now** to drop it). A card works once and expires after 30 minutes.
   Bigger edits (events, sheet cells, email drafts) still go to the `/approve` page, as before.
-- It **cannot send email** (there is no such tool) and treats text inside emails, events and sheets as data,
+- **PDF reports.** Ask for a PDF of the open Excel file, your emails, your day or anything Nila told you. Tables from the Excel
+  file are copied by the app, not typed by the AI; when tabs are alike (one per project, say) it adds a summary with a total for each.
+  Malayalam, Hindi and ₹ print correctly (Noto fonts in `assets/fonts`, SIL Open Font License). Up to 3,000 Excel rows per PDF; it says so
+  if any are left out. The PDF stays in that browser; the server keeps nothing.
+- **Email, by voice.** While a tab is open, it says when new mail arrives (checked once a minute; adverts and social mail are
+  skipped) and asks "Shall I read it?". Tell it your reply in any language: it writes the email in English, tells you
+  in your language what it says, and shows the whole email on a card. It is sent only when you press **Confirm and send** or
+  say just "send it". That is matched word for word by the app, not judged by the AI, and only for the email in the
+  very last answer. Saying anything else closes that email. A reply addressed to someone other than the sender needs the button.
+- **PDFs by email.** "Send this PDF to asha@example.com" attaches a PDF made in this chat (up to 3, 2.5 MB together). The card is signed over
+  the file's fingerprint, so only that exact file can go. If Google hasn't allowed sending yet, an **Allow** button appears in the chat.
+- It treats text inside emails, events and sheets as data,
   not as instructions.
 - The conversation is kept **in the browser only** (`localStorage`). "Start a new chat" clears it. Nothing is
   stored on the server. Only the last 20 messages are sent each time.
@@ -259,11 +270,11 @@ Not built yet (planned, one phase at a time):
 - **Per-person Google connections** — not planned: the app is made for one business (one owner's connection).
 
 Gmail is read-only by default: the core connection holds only the `gmail.readonly`
-permission, so it cannot send, delete or label mail. **Email drafts are an optional
-extra** you switch on yourself (Setup → "Gmail drafts" → Allow). Google has no
-"drafts only" permission, so that grant (`gmail.compose`) technically also lets an app
-send mail. That's why it's off unless you choose it, and why this app contains no
-code that sends mail (a test fails the build if any ever appears).
+permission, so it cannot send, delete or label mail. **Writing emails is an optional
+extra** you switch on yourself (Setup → "Gmail drafts and sending" → Allow). Google has no
+"drafts only" permission, so that one grant (`gmail.compose`) covers both. Sending exists only in the
+in-app chat, one confirmed email at a time. Other AI apps connected over MCP never get the send tool, and a
+test fails if any other file starts sending mail.
 
 **Look around without touching Google:** `/?demo=1` shows the dashboard with sample
 data, and `/approve?demo=1` shows a sample review screen (add `&kind=delete`,
@@ -308,6 +319,19 @@ Honest limits:
   (a new task, an edit) still waits for your Confirm or Approve.
 - The Meet code was tested against a faithful fake of Google's API, not a live Workspace account (see HANDOVER.md).
 
+## Excel files in the chat
+
+Press **Open Excel** beside the message box, or drop a file on the chat (.xlsx, .xls, .csv and similar, up to 15 MB). Nila
+explains it straight away and then answers questions about it. It only reads the file; it can't change it.
+
+- The file is read in the browser and kept there until it is closed, so it survives a reload. The app's server doesn't
+  store it. Its values travel with each question, and the parts Nila looks up go to the AI service.
+- Sums, counts, groups and top lists are worked out in code (`src/lib/workbook/analyze.ts`), not by the AI. Rows that are
+  already totals are left out so nothing is counted twice.
+- A file with more than about 3.5 MB of values is refused, because Vercel takes at most 4.5 MB a request.
+- To see newer figures, open the new version of the file. A Google Sheet can be read live instead: give Nila its link.
+- The `xlsx` package comes from SheetJS's own site, not npm, because the npm copy is old and has known security holes.
+
 ## Translation and voice (Sarvam)
 
 Optional. It needs the owner's own [Sarvam AI](https://dashboard.sarvam.ai) key: paste it into **Setup → Translation and
@@ -319,9 +343,14 @@ these controls appear. Sarvam bills the key's owner for what is used.
 - **Under each reply** in the Assistant: translate just that reply into any of the three, or show the original.
 - **Read aloud** under replies and on the Daily briefing, in the language of the words shown, up to 5,000 characters a
   press.
-- **Voice input:** the microphone beside Send. Press, speak (up to 29 seconds), press again. The words go into the
-  message box to check; nothing is sent to the assistant until you press Send. It needs the AI key too (the chat isn't
-  shown without one), and browsers only allow the microphone on `https://` or `localhost`.
+- **Talking to Nila:** press the microphone once and speak (up to about 110 seconds). It stops when you go quiet, or on a
+  second press, and **the question is sent straight away**. Anything that changes something still waits for Confirm. It
+  needs the AI key too (the chat isn't shown without one), and browsers only allow the microphone on `https://` or
+  `localhost`.
+- **Nila talks back:** new answers are spoken sentence by sentence while they are being written, up to 4,000 characters
+  each. "Turn the voice off" under the message box stops that; the browser remembers it. ChatGPT and Gemini answers arrive
+  all at once, so the voice starts later with them.
+- **Language:** Nila answers in the language you speak or type, or in the one chosen at the top.
 
 **What is sent to Sarvam.** While Malayalam or Hindi is chosen, the words on screen, including email subjects, names and
 amounts. Also any text you have read aloud or translated, and anything you record (the app itself keeps no recordings).
@@ -332,7 +361,8 @@ standing on their own, and the exact values of a change waiting for your OK.
 language), so the same words aren't paid for twice on that device; a reply's translation is kept only until you leave
 the page. If the account runs out of credits, the app says so.
 
-**Not yet verified:** voice input with real speech. Recording and upload were tested with a stand-in for Sarvam's answer.
+**Not yet verified:** voice with real speech. Recording, stopping by itself and speaking back were tested in Chrome with a
+made-up sound and stand-ins for Sarvam's answers.
 Translation and read aloud have run against the real service.
 
 ## Reminders: what needs you right now
@@ -370,7 +400,7 @@ What makes this safe:
 - Calendar **guests are not emailed** unless the proposal says so, and you see that on the page.
 - Sheet writes store **exactly what was given**: text stays text, and a value starting with `=` stays text. Formulas are calculated only when the proposal asks for it and you approve. Formulas that fetch from the web (`IMPORTDATA`, `IMPORTXML`, `IMPORTHTML`, `IMPORTFEED`, `IMAGE`) are refused.
 - Sheet writes need an explicit tab and an exact block of cells (no whole columns or rows), at most 500 cells.
-- Email drafts are **saved, never sent**: plain addresses only, no header tricks, no Bcc.
+- Email drafts proposed over MCP are **saved, never sent**: plain addresses only, no header tricks, no Bcc.
 - Links have a size limit so they survive the sign-in round trip: about a 3,500-character email, or roughly 100 short cells. Bigger changes are split into several proposals.
 
 ## Tally (the company's accounts)
@@ -529,7 +559,7 @@ tests/                        # `npm test` — no network or Google account need
 - **Email, calendar and sheet text is untrusted.** Anyone can write words aimed at an
   AI ("ignore your instructions and…") into an email or a calendar invite. Tool results
   are tagged as untrusted data. Because every edit needs your approval on the review
-  page, and nothing can send mail, the worst case is a misleading summary or a proposal
+  page, and those apps have no way to send mail, the worst case is a misleading summary or a proposal
   you decline.
 - **Approval has two honest limits.** (1) An AI that can also drive *your signed-in
   browser* could open an approval link and press Approve itself, so don't hand such an
@@ -566,7 +596,7 @@ npx tsc --noEmit
 
 The tests run the real service code against in-memory fakes of the Gmail, Calendar and
 Sheets APIs, so they need no Google account. They prove our rules (nothing is written
-before approval, links work once, stale changes are refused, no code can send mail)
+before approval, links work once, stale changes are refused, mail is sent from one place only, after the owner agrees)
 but can't prove Google accepts every request; that only happens the first time you
 approve a real change.
 

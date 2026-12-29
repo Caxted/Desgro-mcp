@@ -4,7 +4,10 @@ import * as domain from "@/lib/domain";
 import * as calendar from "@/lib/calendar";
 import * as gmail from "@/lib/gmail";
 import * as meet from "@/lib/meet";
-import { registerEditTools } from "@/lib/mcp-edit-tools";
+import { registerEditTools, registerSendTool } from "@/lib/mcp-edit-tools";
+import { registerPdfTool, type MadeFile } from "@/lib/pdf/tool";
+import { registerWorkbookTools } from "@/lib/workbook/tools";
+import type { Workbook } from "@/lib/workbook/types";
 import { gatherReminders } from "@/lib/reminders-source";
 import { ledgerView, profitAndLoss } from "@/lib/tally/books";
 import { fixedAssets, salesAndPurchases, stockView } from "@/lib/tally/details";
@@ -14,8 +17,12 @@ import * as tally from "@/lib/tally/service";
  * Builds a fresh server with its tools registered. Called once per HTTP request.
  * `readOnly` is what the Claude connection gets: only tools that say they just look. The propose_ tools say so too
  * (they only make an approval link), but they are the start of a change, so they are left out by name.
+ * `chat` is the in-app chat, the only place that can send an email, because only there does the owner see it first.
+ * `attached` holds the PDFs that came with a Confirm press.
+ * `files` is where that chat collects the PDFs it is given; without it there is nowhere to put one, so no PDF tool.
+ * `workbook` is the Excel file open in the in-app chat; its tools exist only while there is one.
  */
-export function buildServer({ readOnly = false }: { readOnly?: boolean } = {}) {
+export function buildServer({ readOnly = false, chat = false, attached, files, workbook = null }: { readOnly?: boolean; chat?: boolean; attached?: ReadonlyMap<string, Buffer>; files?: MadeFile[]; workbook?: Workbook | null } = {}) {
   const server = new McpServer({ name: "desgro-daily", version: "1.1.0" });
   if (readOnly) {
     const add = server.registerTool.bind(server) as (...args: unknown[]) => unknown;
@@ -101,6 +108,21 @@ export function buildServer({ readOnly = false }: { readOnly?: boolean } = {}) {
       annotations: readOnlyEmail,
     },
     async ({ days, max }) => emailResult(await gmail.emailsNeedingReply({ days, max }))
+  );
+
+  server.registerTool(
+    "read_new_emails",
+    {
+      title: "Read new emails",
+      description:
+        "The unread inbox emails with their text (up to 1,500 characters each; use get_email for the rest), attachment names, and whether each looks like it needs a reply. Use this to tell the owner what is new and what it says. Read-only: nothing is marked as read.",
+      inputSchema: {
+        days: z.number().int().min(1).max(60).optional().describe("Look back this many days (default 7)"),
+        max: z.number().int().min(1).max(12).optional().describe("Maximum emails (default 8)"),
+      },
+      annotations: readOnlyEmail,
+    },
+    async ({ days, max }) => emailResult(await gmail.readNewEmails({ days, max }))
   );
 
   server.registerTool(
@@ -447,6 +469,9 @@ export function buildServer({ readOnly = false }: { readOnly?: boolean } = {}) {
 
   // Phase 2: editing. Every change goes through an approval link the owner opens (see mcp-edit-tools.ts).
   registerEditTools(server);
+  if (chat && !readOnly) registerSendTool(server, attached);
+  if (files) registerPdfTool(server, files, workbook);
+  if (workbook) registerWorkbookTools(server, workbook);
 
   return server;
 }

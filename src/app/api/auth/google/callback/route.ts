@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { groupStatus } from "@/lib/scopes";
 import { forgetGoogleConnection, getOAuthClient } from "@/lib/google";
 import { canSaveConnection, saveRefreshToken } from "@/lib/settings";
 import { connectedPageHtml } from "@/lib/connected-page";
@@ -92,7 +93,8 @@ export async function GET(req: NextRequest) {
     try {
       await saveRefreshToken(tokens.refresh_token);
       forgetGoogleConnection();
-      return clearTx(NextResponse.redirect(appUrl("/setup?connected=1")));
+      const canSend = groupStatus((tokens.scope ?? "").split(" ")).some((g) => g.id === "gmail_drafts" && g.granted);
+      return clearTx(NextResponse.redirect(appUrl(sanitizeNext(tx.next) === "/chat" ? `/chat?allowed=${canSend ? "yes" : "no"}` : "/setup?connected=1")));
     } catch (e) {
       console.error("[setup] Couldn't save the Google connection:", e instanceof Error ? e.message : "unknown error");
       return clearTx(NextResponse.redirect(appUrl("/setup?connected=failed")));

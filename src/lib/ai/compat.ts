@@ -29,6 +29,19 @@ const URLS: Record<OtherProvider, string> = {
 };
 /** These models think before answering, and the thinking counts against the reply's length limit. */
 const THINKING_ROOM = 6000;
+/** Waits before trying the same model again when the service says it is overloaded. That usually passes in seconds. */
+const RETRY_WAITS_MS = [1000, 3000];
+/**
+ * Gemini's popular models can be overloaded for hours, and then often don't answer at all. So for Gemini a lighter
+ * model takes over instead: at once if the first one says it is busy, or when it has been silent for too long.
+ */
+const GEMINI_SPARES = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"];
+const SILENT_MS = 12_000;
+/** A model that let us down is left alone this long, so the next question doesn't wait for it again. */
+const REST_MS = 5 * 60_000;
+const resting = new Map<string, number>();
+export const forgetBusyModels = () => resting.clear();
+const OVERLOADED = new Set([500, 502, 503, 504]);
 const GENERIC = "Something went wrong with Nila. Try again, and if it keeps happening, tell whoever set up this site.";
 
 type Params = {
@@ -205,29 +218,72 @@ function geminiReply(body: Json, memory: Memory): Reply {
   };
 }
 
-export function compatClient(provider: OtherProvider, apiKey: string, fetchImpl: typeof fetch = fetch): AssistantClient {
+export function compatClient(
+  provider: OtherProvider,
+  apiKey: string,
+  fetchImpl: typeof fetch = fetch,
+  { retryWaits = RETRY_WAITS_MS, silentMs = SILENT_MS }: { retryWaits?: number[]; silentMs?: number } = {}
+): AssistantClient {
   const memory: Memory = new WeakMap();
 
+  /** The models to try, in order. A resting one goes last rather than away, in case the others fail too. */
+  function plan(model: string): { model: string; waitMs: number }[] {
+    if (provider === "openai") return [0, ...retryWaits].map((waitMs) => ({ model, waitMs }));
+    const all = [model, ...GEMINI_SPARES.filter((m) => m !== model)];
+    const rests = (m: string) => (resting.get(m) ?? 0) > Date.now();
+    return [...all.filter((m) => !rests(m)), ...all.filter(rests)].map((m) => ({ model: m, waitMs: 0 }));
+  }
+
   async function ask(params: Params, signal?: AbortSignal): Promise<Reply> {
-    const timeout = AbortSignal.timeout(55_000);
-    let res: Response;
-    try {
-      res = await fetchImpl(URLS[provider], {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
-        body: JSON.stringify(provider === "openai" ? openAiRequest(params, memory) : geminiRequest(params, memory)),
-        signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
-      });
-    } catch (e) {
-      if (signal?.aborted) throw e;
-      throw new ProviderError("Couldn't reach Nila. Check your internet connection and try again.", String(e));
+    const timeout = AbortSignal.timeout(55_000); // for all the tries together
+    const stop = signal ? AbortSignal.any([signal, timeout]) : timeout;
+    const tries = plan(params.model);
+    let res: Response | null = null;
+    let answer: Json = null;
+    let failure: unknown = null;
+    for (const [i, { model, waitMs }] of tries.entries()) {
+      const last = i === tries.length - 1;
+      if (waitMs) await new Promise((resolve) => setTimeout(resolve, waitMs));
+      if (stop.aborted) break; // the owner pressed Stop, or time is up
+      const p = { ...params, model };
+      let got: Response | null = null;
+      try {
+        got = await fetchImpl(URLS[provider], {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
+          body: JSON.stringify(provider === "openai" ? openAiRequest(p, memory) : geminiRequest(p, memory)),
+          signal: provider === "gemini" && !last ? AbortSignal.any([stop, AbortSignal.timeout(silentMs)]) : stop,
+        });
+        // Read here too: a silent model may send its headers and then nothing.
+        if (got.ok) answer = await got.json();
+      } catch (e) {
+        if (signal?.aborted) throw e;
+        failure = e;
+        got = null;
+      }
+      if (got?.ok) {
+        res = got;
+        break;
+      }
+      // Free Gemini keys have a separate allowance per model, so "too many requests" is worth a spare as well.
+      const busy = !got || OVERLOADED.has(got.status) || (provider === "gemini" && got.status === 429);
+      const missingSpare = got?.status === 404 && model !== params.model;
+      if (provider === "gemini" && busy) {
+        resting.set(model, Date.now() + REST_MS);
+        console.warn(`[assistant] ${model} is ${got ? `busy (${got.status})` : "not answering"}`);
+      }
+      // What the owner is told is about the model they chose, not about a spare.
+      if (got && (!res || model === params.model)) res = got;
+      if (!busy && !missingSpare) break;
+      if (provider === "openai" && !got) break;
     }
+    if (signal?.aborted) throw signal.reason;
+    if (!res) throw new ProviderError("Couldn't reach Nila. Check your internet connection and try again.", String(failure));
     if (!res.ok) {
       const text = await res.text().catch(() => "");
       throw new ProviderError(explain(res.status, text, provider, params.model), `${provider} ${res.status}: ${text}`);
     }
-    const body: Json = await res.json().catch(() => null);
-    return provider === "openai" ? openAiReply(body, memory) : geminiReply(body, memory);
+    return provider === "openai" ? openAiReply(answer, memory) : geminiReply(answer, memory);
   }
 
   const messages = {

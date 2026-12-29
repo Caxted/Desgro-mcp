@@ -46,7 +46,7 @@ export const MAX_TOOL_ROUNDS = 8;
 
 /** The most recent messages sent with each question. Older ones are dropped to keep the cost steady. */
 export const MAX_HISTORY_MESSAGES = 20;
-export const MAX_MESSAGE_CHARS = 4000;
+export const MAX_MESSAGE_CHARS = 8000; // a long question plus the notes about cards (see told.ts)
 
 /** Models from the 5 family take an effort setting. Older ones reject it, so it is only sent where it is known to work. */
 export const takesEffort = (model: string): boolean => /^claude-(opus|sonnet|haiku|fable|mythos)-5/.test(model);
