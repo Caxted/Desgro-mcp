@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 process.env.SESSION_SECRET = "test-session-secret-that-is-long-enough-123456";
 for (const name of ["ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY", "SARVAM_API_KEY", "CHAT_MODEL"]) delete process.env[name];
 
-const { compatClient, geminiSchema } = await import("@/lib/ai/compat");
+const { compatClient, forgetBusyModels, geminiSchema } = await import("@/lib/ai/compat");
 const { checkKeyAndModel, cleanProviderKey } = await import("@/lib/ai/keys");
 const { runChat } = await import("@/lib/chat/run");
 const { writeBriefing } = await import("@/lib/analysis/briefing");
@@ -102,8 +102,65 @@ test("Gemini gets only the parts of a tool description it accepts", () => {
   });
 });
 
+const question = { model: "gemini-big", max_tokens: 10, messages: [{ role: "user", content: "hi" }] };
+/** `answers` maps a model to a status, or to "silent" for one that never replies. */
+async function tryModels(answers, { signal, model = "gemini-big", ...options } = {}) {
+  const asked = [];
+  const client = compatClient("gemini", "k", (_url, init) => {
+    const { model } = JSON.parse(init.body);
+    asked.push(model);
+    const status = answers[model];
+    if (status === "silent") {
+      // The timer only keeps the test running: Node doesn't wait for AbortSignal.timeout on its own.
+      const alive = setTimeout(() => {}, 5000);
+      return new Promise((_, reject) => init.signal.addEventListener("abort", () => (clearTimeout(alive), reject(init.signal.reason))));
+    }
+    const ok = { choices: [{ finish_reason: "stop", message: { role: "assistant", content: `from ${model}` } }] };
+    return Promise.resolve(new Response(JSON.stringify(status === 200 ? ok : {}), { status }));
+  }, { silentMs: 20, ...options });
+  const result = await client.messages.create({ ...question, model }, { signal }).catch((e) => e);
+  return { asked, text: result.content?.[0].text, message: result.message };
+}
+
+test("when Gemini is busy, silent or out of allowance, a lighter model answers, and the next question goes straight to it", async () => {
+  for (const trouble of [503, 429, "silent"]) {
+    forgetBusyModels();
+    const answers = { "gemini-big": trouble, "gemini-3.5-flash-lite": 200 };
+    assert.deepEqual(await tryModels(answers), { asked: ["gemini-big", "gemini-3.5-flash-lite"], text: "from gemini-3.5-flash-lite", message: undefined });
+    assert.deepEqual((await tryModels(answers)).asked, ["gemini-3.5-flash-lite"]);
+  }
+  forgetBusyModels();
+});
+
+test("if every Gemini model fails the owner is told; a refused key isn't tried on other models", async () => {
+  forgetBusyModels();
+  const down = await tryModels({ "gemini-big": 503, "gemini-3.5-flash-lite": 404, "gemini-3.1-flash-lite": 503 });
+  assert.equal(down.asked.length, 3);
+  assert.match(down.message, /having trouble/);
+  forgetBusyModels();
+  const refused = await tryModels({ "gemini-big": 401 });
+  assert.equal(refused.asked.length, 1);
+  assert.match(refused.message, /refused/);
+  const missing = await tryModels({ "gemini-big": 404 });
+  assert.equal(missing.asked.length, 1);
+  assert.match(missing.message, /gemini-big/);
+});
+
+test("pressing Stop stops, and doesn't start another model", async () => {
+  forgetBusyModels();
+  const r = await tryModels({ "gemini-big": "silent" }, { signal: AbortSignal.timeout(5), silentMs: 1000 });
+  assert.equal(r.asked.length, 1);
+});
+
+test("ChatGPT is tried again when it is overloaded", async () => {
+  let calls = 0;
+  const client = compatClient("openai", "k", async () => new Response(JSON.stringify({ output: [{ type: "message", content: [{ type: "output_text", text: "Hello." }] }] }), { status: ++calls < 3 ? 503 : 200 }), { retryWaits: [1, 1] });
+  assert.equal((await client.messages.create(question)).content[0].text, "Hello.");
+  assert.equal(calls, 3);
+});
+
 test("failures are put in plain words, and keys never reach the log", async () => {
-  const failing = (status, body) => compatClient("openai", "k", async () => new Response(body, { status }));
+  const failing = (status, body) => compatClient("openai", "k", async () => new Response(body, { status }), { retryWaits: [] });
   const run = (client) => client.messages.create({ model: "m1x", max_tokens: 10, messages: [{ role: "user", content: "hi" }] });
   for (const [status, body, expected] of [
     [401, "", /refused/],

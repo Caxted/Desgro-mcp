@@ -259,20 +259,20 @@ test("an event's time reads like a person would say it", () => {
   assert.equal(whenText("", ""), "");
 });
 
-// ---------- the promise: nothing in the edit code can send mail ----------
+// ---------- the promise: mail is sent from one place, and only the in-app chat can reach it ----------
 
-test("no source file in the edit code can send email", () => {
-  const dir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "src", "lib");
-  const files = [
-    ...fs.readdirSync(path.join(dir, "edits")).map((f) => path.join(dir, "edits", f)),
-    path.join(dir, "gmail.ts"),
-    path.join(dir, "mcp-edit-tools.ts"),
-    path.join(dir, "mcp-server.ts"),
-  ];
+test("only gmail-send.ts sends email, and nothing deletes or relabels it", () => {
+  const src = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "src");
+  const files = fs.readdirSync(src, { recursive: true }).map(String).filter((f) => /\.tsx?$/.test(f));
+  assert.ok(files.length > 50, "the whole app is checked");
+  const using = { send: [], tool: [] };
   for (const file of files) {
-    const code = fs.readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
-    assert.doesNotMatch(code, /\.send\s*\(/, `${path.basename(file)} calls .send(`);
-    assert.doesNotMatch(code, /messages\.(send|insert|import|modify|trash|delete|batchDelete)\b/, `${path.basename(file)} touches existing mail`);
-    assert.doesNotMatch(code, /drafts\.(send|delete|update)\b/, `${path.basename(file)} sends, deletes or rewrites a draft`);
+    const code = fs.readFileSync(path.join(src, file), "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+    if (/messages\s*\.\s*send\b/.test(code)) using.send.push(file);
+    if (/\bregisterSendTool\(server[,)]/.test(code)) using.tool.push(file);
+    assert.doesNotMatch(code, /messages\s*\.\s*(insert|import|modify|trash|delete|batchDelete)\b/, `${file} touches existing mail`);
+    assert.doesNotMatch(code, /drafts\s*\.\s*(send|delete|update)\b/, `${file} sends, deletes or rewrites a draft`);
   }
+  assert.deepEqual(using.send, [path.join("lib", "edits", "gmail-send.ts")]);
+  assert.deepEqual(using.tool, [path.join("lib", "mcp-server.ts")]);
 });

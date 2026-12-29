@@ -1816,6 +1816,72 @@ details.more > :not(summary) {
   line-height: 1.4;
 }
 
+.mic-big {
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  gap: 12px;
+  margin: 24px 0;
+}
+
+.mic-big .mic-btn {
+  justify-content: center;
+  width: 104px;
+  height: 104px;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.mic-big .mic-btn.on {
+  background: var(--bad);
+  color: var(--surface);
+}
+
+.mic-big .mic-note {
+  position: static;
+  background: none;
+  color: var(--text);
+  font-size: 15px;
+  text-align: center;
+}
+
+/* ----- the open Excel file, and what the voice is doing ----- */
+.chat-tray {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.filechip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  padding: 7px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: 14px;
+}
+
+.filechip-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.filechip button {
+  display: inline-flex;
+  padding: 4px;
+}
+
+@media (max-width: 640px) {
+  .open-excel-label {
+    display: none;
+  }
+}
+
 .msg-error {
   margin-top: 8px;
   padding: 10px 12px;
@@ -1910,6 +1976,23 @@ details.more > :not(summary) {
 
 .chat-lines dd {
   overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+/* "You have a new email", on every page but the chat */
+.mail-notice {
+  position: fixed;
+  right: 16px;
+  bottom: calc(var(--tabbar-h) + var(--safe-b) + 16px);
+  z-index: 45;
+  display: grid;
+  gap: 10px;
+  width: min(340px, calc(100vw - 32px));
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.14);
 }
 
 .chat-lines .was {

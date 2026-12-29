@@ -16,6 +16,9 @@ export class ProposalError extends Error {
   }
 }
 
+/** Google hasn't been asked to allow writing email yet. The chat answers this one with a button. */
+export class NeedsEmailPermission extends ProposalError {}
+
 /** What is being changed is no longer the way it was when the change was proposed. */
 export class StaleError extends Error {
   constructor(message: string) {

@@ -435,7 +435,7 @@ test("a draft needs the optional drafts permission, and the owner is told how to
   globalThis.__fakeGmail = makeFakeGmail();
   const coreOnly = SCOPE_GROUPS.filter((g) => !g.optional).flatMap((g) => g.scopes);
   globalThis.__connectionStatus = { state: "connected", groups: groupStatus(coreOnly) };
-  await assert.rejects(proposeEmailDraft({ to: ["a@example.com"], subject: "Hi", body: "Hello" }), /aren't allowed yet.*Setup.*Allow.*Gmail drafts/);
+  await assert.rejects(proposeEmailDraft({ to: ["a@example.com"], subject: "Hi", body: "Hello" }), /isn't allowed yet.*Setup.*Allow.*Gmail drafts/);
   globalThis.__connectionStatus = { state: "expired", message: "The saved Google connection expired or was revoked. Reconnect to get a fresh token." };
   await assert.rejects(proposeEmailDraft({ to: ["a@example.com"], subject: "Hi", body: "Hello" }), /expired or was revoked/);
 });

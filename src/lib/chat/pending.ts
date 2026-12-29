@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import * as domain from "@/lib/domain";
 import { parseWhen, toIstString, whenText } from "@/lib/edits/times";
+import { refName } from "@/lib/chat/attach";
 import { claimProposal } from "@/lib/proposals";
 import { signToken, verifyToken } from "@/lib/session";
 
@@ -55,6 +56,7 @@ const TITLES: Record<string, string> = {
   log_followup: "Add a follow-up",
   complete_followup: "Mark a follow-up as done",
   create_calendar_event: "Add a calendar event",
+  send_email: "Send this email",
 };
 
 const LABELS: Record<string, string> = {
@@ -101,6 +103,18 @@ async function nameOf(tool: string, id: string): Promise<string | null> {
 
 /** Builds the card text from the real arguments, so what is shown is what will run. */
 export async function describeCall(tool: string, args: Record<string, unknown>): Promise<{ title: string; lines: Line[] }> {
+  if (tool === "send_email") {
+    // Shown whole, however long: its length is limited where the email is prepared.
+    const list = (v: unknown) => (Array.isArray(v) ? v.join(", ") : "");
+    const lines = [
+      { label: "To", value: list(args.to) },
+      { label: "Cc", value: list(args.cc) },
+      { label: "Subject", value: plain(args.subject ?? "") },
+      { label: "Message", value: plain(args.body ?? "") },
+      { label: "Attached", value: Array.isArray(args.attach_pdfs) ? args.attach_pdfs.map((r) => refName(String(r))).join("\n") : "" },
+    ];
+    return { title: TITLES[tool], lines: lines.filter((l) => l.value) };
+  }
   const entries = Object.entries(args).filter(([, v]) => v !== undefined && v !== null && plain(v) !== "");
   if (entries.length > MAX_ARGS) throw new NotShowable("That has too many details to show for confirmation.");
   for (const [key, value] of entries) {
@@ -150,6 +164,8 @@ export function doneMessage(tool: string, args: Record<string, unknown>): string
       return "Follow-up marked as done.";
     case "create_calendar_event":
       return `Event added: ${text("title")}`;
+    case "send_email":
+      return `Email sent to ${Array.isArray(args.to) ? args.to.join(", ") : "them"}.`;
     default:
       return "Done.";
   }

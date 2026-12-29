@@ -4,10 +4,16 @@ import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/icons";
 
 // A moment of silence. Playing it inside the click lets phones play the real sound that arrives a little later.
-const SILENCE = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
+export const SILENCE = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
 
 /** Only one thing is read at a time. */
 let stopCurrent: (() => void) | null = null;
+
+/** Takes the turn to speak: whatever was being read stops, and `stop` is called when something else wants to. */
+export function claimSpeech(stop: () => void) {
+  if (stopCurrent !== stop) stopCurrent?.();
+  stopCurrent = stop;
+}
 
 /** Silences whatever is being read (used before the microphone opens). */
 export const stopReading = () => stopCurrent?.();
@@ -34,10 +40,9 @@ export default function ReadAloud({ text }: { text: () => string }) {
   }
 
   async function play() {
-    stopCurrent?.();
+    claimSpeech(stop);
     const audio = new Audio(SILENCE);
     player.current = audio;
-    stopCurrent = stop;
     void audio.play().catch(() => {});
     setState("loading");
     setError("");

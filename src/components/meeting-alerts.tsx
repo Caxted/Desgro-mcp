@@ -32,6 +32,9 @@ function readMode(): AlertMode {
   }
 }
 
+/** Whether the owner allowed pop-ups and hasn't switched them off. */
+export const alertsAreOn = () => readMode() === "on";
+
 function subscribe(onChange: () => void) {
   window.addEventListener("storage", onChange); // another tab changed it
   window.addEventListener(CHANGED, onChange); // this tab changed it

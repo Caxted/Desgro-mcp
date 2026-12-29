@@ -23,3 +23,8 @@ export const ALL_GRANTED = { state: "connected", groups: groupStatus(SCOPE_GROUP
 export async function getConnectionStatus() {
   return globalThis.__connectionStatus ?? ALL_GRANTED;
 }
+
+/** Dropping what was remembered: a test can put the fresh answer in globalThis.__freshStatus. */
+export function forgetGoogleConnection() {
+  if (globalThis.__freshStatus) globalThis.__connectionStatus = globalThis.__freshStatus;
+}

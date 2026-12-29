@@ -78,8 +78,9 @@ export function makeFakeGmail({
             if (!messages[a.id]) throw notFound();
             return { data: messages[a.id] };
           }),
+        send: (a) => call("messages.send", a, () => ({ data: { id: "sent-1", threadId: a.requestBody?.threadId } })),
       },
-      // Only what the app is allowed to use. There is no `send`, so any code that tried to send would crash a test.
+      // Only what the app is allowed to use. There is no `drafts.send`, so code that tried it would crash a test.
       drafts: {
         create: (a) => call("drafts.create", a, () => ({ data: { id: "draft-1", message: { id: "dm-1", threadId: a.requestBody?.message?.threadId } } })),
       },

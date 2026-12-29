@@ -14,6 +14,7 @@ import { usableSecret } from "@/lib/session";
 import { ProposalError } from "@/lib/edits/errors";
 import { EVENT_ID, getEventDetails, proposeCalendarDelete, proposeCalendarUpdate } from "@/lib/edits/calendar-edits";
 import { proposeEmailDraft } from "@/lib/edits/gmail-drafts";
+import { sendEmail } from "@/lib/edits/gmail-send";
 import {
   getSpreadsheetInfo,
   proposeSheetAppend,
@@ -225,7 +226,7 @@ export function registerEditTools(server: McpServer) {
     {
       title: "Propose an email draft",
       description:
-        "Propose saving an email DRAFT in the owner's Gmail. THIS NEVER SENDS ANYTHING, and it saves nothing until the owner opens the approval_url and presses Save draft; they send it themselves from Gmail. To answer an email, pass reply_to_message_id (from list_inbox / search_emails): the draft then joins that conversation, and `to` and `subject` default to the original sender and \"Re: …\". Plain addresses only. Needs the optional \"Gmail drafts\" permission; if it isn't allowed you'll be told how to ask the owner for it.",
+        "Propose saving an email DRAFT in the owner's Gmail. THIS NEVER SENDS ANYTHING, and it saves nothing until the owner opens the approval_url and presses Save draft; they send it themselves from Gmail. To answer an email, pass reply_to_message_id (from list_inbox / search_emails): the draft then joins that conversation, and `to` and `subject` default to the original sender and \"Re: …\". Plain addresses only. Needs the optional \"Gmail drafts and sending\" permission; if it isn't allowed you'll be told how to ask the owner for it.",
       inputSchema: {
         to: z.array(z.string().max(254)).max(10).optional().describe("Plain addresses, e.g. asha@example.com. Optional for a reply."),
         cc: z.array(z.string().max(254)).max(10).optional(),
@@ -237,5 +238,33 @@ export function registerEditTools(server: McpServer) {
       annotations: propose,
     },
     async (input) => offer(() => proposeEmailDraft(input))
+  );
+}
+
+/**
+ * For the in-app chat ONLY. It is not marked read-only, so the chat never runs it: it shows the owner the whole email
+ * and waits for them (see lib/chat/run.ts). An app connected over MCP has no such card, so it must never get this tool.
+ */
+export function registerSendTool(server: McpServer, files?: ReadonlyMap<string, Buffer>) {
+  server.registerTool(
+    "send_email",
+    {
+      title: "Send an email",
+      description:
+        "Get an email ready to SEND from the owner's Gmail. The app shows the owner the whole email and sends it only after they agree. To answer an email, pass reply_to_message_id: `to` and `subject` then default to the sender and \"Re: …\". Plain addresses only, and never guess one. To send a PDF from this chat, name it in attach_pdfs.",
+      inputSchema: {
+        to: z.array(z.string().max(254)).max(10).optional().describe("Plain addresses. Leave out for a reply."),
+        cc: z.array(z.string().max(254)).max(10).optional(),
+        subject: z.string().max(300).optional().describe("Leave out for a reply"),
+        body: z.string().min(1).max(4000).describe("Plain text, written as the owner would. In English unless they asked for another language."),
+        reply_to_message_id: z.string().max(64).optional(),
+        attach_pdfs: z.array(z.string().max(250)).max(3).optional().describe("Names of PDFs made in this chat to attach, e.g. Sales Report.pdf"),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
+    },
+    async ({ to = [], subject = "", ...rest }) => {
+      await sendEmail({ to, subject, ...rest }, files);
+      return text({ sent: true });
+    }
   );
 }

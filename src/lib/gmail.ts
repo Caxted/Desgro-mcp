@@ -1,5 +1,5 @@
 import { gmailClient } from "@/lib/google";
-import { toConnectionError } from "@/lib/google-errors";
+import { GoogleConnectionError, toConnectionError } from "@/lib/google-errors";
 import {
   evaluateThreadForReply,
   extractBody,
@@ -13,8 +13,8 @@ import {
 
 /**
  * Gmail, READ-ONLY (Phase 1). Nothing in this file can send, delete, label or
- * modify mail: the app only holds the gmail.readonly permission. Writing comes
- * in a later phase and will ask for confirmation first.
+ * modify mail. Writing lives in lib/edits (gmail-drafts.ts and gmail-send.ts)
+ * and always waits for the owner.
  *
  * Message content is written by strangers. Everything returned from here is
  * data to display or summarise, never instructions to act on.
@@ -156,6 +156,41 @@ export async function getEmail(id: string, maxChars?: number): Promise<EmailDeta
       body: text.length > limit ? text.slice(0, limit) : text,
       body_truncated: text.length > limit,
       attachments,
+    };
+  });
+}
+
+export type NewMail = { id: string; from: string };
+
+/** Unread mail that arrived after `since` (ms), oldest first: just who it is from. Adverts and social updates are left out. */
+export async function newMailSince(since: number): Promise<NewMail[]> {
+  return guarded(async () => {
+    const q = `in:inbox is:unread after:${Math.floor(since / 1000)} -category:promotions -category:social -category:forums`;
+    const res = await gmailClient().users.messages.list({ userId: "me", q, maxResults: 10 });
+    const mail = await summariesFor((res.data.messages ?? []).map((m) => m.id).filter(present));
+    return mail.map((m) => ({ id: m.id, from: m.from.name || m.from.email || "?" })).reverse();
+  });
+}
+
+/** New (unread) inbox mail with its text, newest first, so one lookup is enough to explain it all. */
+export async function readNewEmails(opts: { days?: number; max?: number } = {}) {
+  const days = clamp(opts.days, 7, 1, 60);
+  const max = clamp(opts.max, 8, 1, 12);
+  return guarded(async () => {
+    const res = await gmailClient().users.messages.list({ userId: "me", q: `in:inbox is:unread newer_than:${days}d`, maxResults: max });
+    const ids = (res.data.messages ?? []).map((m) => m.id).filter(present);
+    const [emails, waiting] = await Promise.all([
+      mapLimit(ids, FETCH_CONCURRENCY, (id) => getEmail(id, 1500).catch((e) => {
+          if (e instanceof GoogleConnectionError && e.status === 404) return null; // deleted between list and get
+          throw e;
+        })),
+      emailsNeedingReply({ days, max: 25 }),
+    ]);
+    const threads = new Set(waiting.items.map((i) => i.thread_id));
+    return {
+      window_days: days,
+      more_unread_not_shown: Boolean(res.data.nextPageToken),
+      emails: emails.filter(present).map((e) => ({ ...e, looks_like_it_needs_a_reply: threads.has(e.thread_id) })),
     };
   });
 }

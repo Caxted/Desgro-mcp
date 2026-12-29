@@ -1,15 +1,15 @@
 /**
  * Email DRAFTS. This file can save a draft in Gmail for the owner to read, edit and send themselves.
- * It cannot send mail: nothing here calls a send function, and a test fails if that ever changes.
+ * It cannot send mail: that lives in gmail-send.ts alone, and a test fails if that ever changes.
  *
- * Saving a draft needs the optional "Gmail drafts" permission (see src/lib/scopes.ts). Google has no
+ * Saving a draft needs the optional "Gmail drafts and sending" permission (see src/lib/scopes.ts). Google has no
  * drafts-only permission, which is why it is opt-in and checked before a link is even made.
  */
-import { getConnectionStatus, gmailClient } from "@/lib/google";
+import { forgetGoogleConnection, getConnectionStatus, gmailClient, type ConnectionStatus } from "@/lib/google";
 import { toConnectionError } from "@/lib/google-errors";
 import { headerMap, parseAddress } from "@/lib/gmail-parse";
 import { count } from "@/lib/format";
-import { ProposalError, clip } from "@/lib/edits/errors";
+import { NeedsEmailPermission, ProposalError, clip } from "@/lib/edits/errors";
 import { guarded, httpStatus } from "@/lib/edits/guard";
 import {
   MAX_BODY_CHARS,
@@ -40,11 +40,17 @@ type ReplyContext = NonNullable<EmailDraftPayload["reply"]>;
 
 /** The permission check comes first, so nobody is handed an approval link that can't work. */
 async function requireDraftsPermission(): Promise<void> {
-  const status = await getConnectionStatus();
+  const allowed = (s: ConnectionStatus) => s.state === "connected" && !!s.groups.find((g) => g.id === "gmail_drafts")?.granted;
+  let status = await getConnectionStatus();
+  if (!allowed(status)) {
+    // The answer may be a minute old, and the owner may have pressed Allow since: ask Google again before saying no.
+    forgetGoogleConnection();
+    status = await getConnectionStatus();
+  }
   if (status.state !== "connected") throw new ProposalError(status.message);
-  if (!status.groups.find((g) => g.id === "gmail_drafts")?.granted) {
-    throw new ProposalError(
-      "Email drafts aren't allowed yet. Ask the owner to open Setup and press Allow next to \"Gmail drafts\", then try again."
+  if (!allowed(status)) {
+    throw new NeedsEmailPermission(
+      "Writing emails isn't allowed yet. Ask the owner to open Setup and press Allow next to \"Gmail drafts and sending\", then try again."
     );
   }
 }
@@ -82,7 +88,10 @@ async function loadReplyContext(messageId: string): Promise<ReplyContext> {
 
 const stripReplyPrefix = (s: string) => s.replace(/^\s*((re|aw|sv)\s*:\s*)+/i, "").trim();
 
-export async function proposeEmailDraft(input: EmailDraftInput): Promise<Proposed> {
+type Composed = Pick<EmailDraftPayload, "to" | "cc" | "subject" | "body" | "reply">;
+
+/** Checks an email and fills in what a reply leaves out. Used for drafts and for sending. Writes nothing. */
+export async function composeEmail(input: EmailDraftInput): Promise<Composed> {
   await guarded(SERVICE, requireDraftsPermission);
 
   const body = (input.body ?? "").replace(/\s+$/, "");
@@ -99,22 +108,28 @@ export async function proposeEmailDraft(input: EmailDraftInput): Promise<Propose
   }
   if (to.length === 0) throw new ProposalError("Who is it for? Pass at least one address in `to`.");
   const cc = (input.cc ?? []).map(assertAddress);
-  if (to.length + cc.length > MAX_RECIPIENTS) throw new ProposalError(`At most ${MAX_RECIPIENTS} recipients per draft.`);
+  if (to.length + cc.length > MAX_RECIPIENTS) throw new ProposalError(`At most ${MAX_RECIPIENTS} recipients per email.`);
 
   const subject = assertOneLine(
     "The subject",
     (input.subject ?? (reply ? `Re: ${stripReplyPrefix(reply.subject) || "(no subject)"}` : "")).trim(),
     MAX_SUBJECT_CHARS
   );
-  if (!subject) throw new ProposalError("A draft needs a subject.");
+  if (!subject) throw new ProposalError("The email needs a subject.");
 
+  return { to, cc, subject, body, ...(reply ? { reply } : {}) };
+}
+
+export function emailWarnings(p: Composed): string[] {
+  const original = p.reply ? parseAddress(p.reply.from).email.toLowerCase() : "";
+  const included = [...p.to, ...p.cc].some((a) => a.toLowerCase() === original);
+  return original && !included ? ["This isn't addressed to the person who wrote to you."] : [];
+}
+
+export async function proposeEmailDraft(input: EmailDraftInput): Promise<Proposed> {
   const proposal: NewProposal = {
     kind: "email_draft",
-    to,
-    cc,
-    subject,
-    body,
-    ...(reply ? { reply } : {}),
+    ...(await composeEmail(input)),
     ...(input.note ? { note: clip(input.note, 300) } : {}),
   };
   return { proposal, preview: emailDraft.preview(asPayload<EmailDraftPayload>(proposal), null) };
@@ -135,13 +150,6 @@ export const emailDraft: Handler<EmailDraftPayload, null> = {
       const from = parseAddress(p.reply.from);
       fields.push({ label: "In reply to", after: `${from.name || from.email || "an earlier email"}: "${clip(p.reply.subject, 80)}"` });
     }
-    const warnings: string[] = [];
-    if (p.reply) {
-      const original = parseAddress(p.reply.from).email.toLowerCase();
-      if (original && ![...p.to, ...p.cc].some((a) => a.toLowerCase() === original)) {
-        warnings.push("This isn't addressed to the person who wrote to you.");
-      }
-    }
     return {
       area: "drafts",
       action: "draft",
@@ -152,7 +160,7 @@ export const emailDraft: Handler<EmailDraftPayload, null> = {
       destructive: false,
       fields,
       blocks: [{ label: "Message", text: p.body }],
-      warnings,
+      warnings: emailWarnings(p),
       note: p.note,
     };
   },

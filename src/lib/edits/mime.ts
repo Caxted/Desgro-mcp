@@ -1,10 +1,11 @@
 /**
- * Builds the text of an email (RFC 5322 / MIME) for a Gmail DRAFT. Pure functions, no Google calls,
+ * Builds the text of an email (RFC 5322 / MIME), for a draft or for sending. Pure functions, no Google calls,
  * so the rules that keep it safe are easy to test:
  *  - a header can never contain a line break (which would let text smuggle in extra headers like Bcc)
  *  - non-English characters in the subject are encoded the way mail software expects
  *  - the body travels as base64, so nothing in it can be mistaken for a header or a boundary
  */
+import { randomBytes } from "node:crypto";
 import { ProposalError, clip } from "@/lib/edits/errors";
 
 const EMAIL =
@@ -54,7 +55,14 @@ export type MimeInput = {
   /** The Message-ID of the email being answered, with its angle brackets. */
   inReplyTo?: string;
   references?: string;
+  pdfs?: { name: string; data: Buffer }[];
 };
+
+/** Base64 in lines of 76, as mail requires. */
+const wrapped64 = (data: Buffer) => data.toString("base64").match(/.{1,76}/g)?.join("\r\n") ?? "";
+/** A file name in any language (RFC 2231), after a plain one for old mail programs. */
+const nameParams = (key: string, name: string) =>
+  `${key}="${name.replace(/[^A-Za-z0-9 ._-]+/g, "").replace(/^[ .]+/, "") || "report.pdf"}"; ${key}*=UTF-8''${encodeURIComponent(name).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)}`;
 
 /** The whole email as text, ready to be base64url-encoded for Gmail. There is deliberately no "From" and no "Bcc". */
 export function buildMessage(input: MimeInput): string {
@@ -69,12 +77,16 @@ export function buildMessage(input: MimeInput): string {
     ...(input.inReplyTo ? [`In-Reply-To: ${assertOneLine("In-Reply-To", input.inReplyTo, 600)}`] : []),
     ...(input.references ? [`References: ${assertOneLine("References", input.references, 2100)}`] : []),
     "MIME-Version: 1.0",
-    'Content-Type: text/plain; charset="UTF-8"',
-    "Content-Transfer-Encoding: base64",
   ];
-  const body = Buffer.from(input.body.replace(/\r\n|\r|\n/g, "\r\n"), "utf8").toString("base64");
-  const wrapped = body.match(/.{1,76}/g)?.join("\r\n") ?? "";
-  return `${headers.join("\r\n")}\r\n\r\n${wrapped}\r\n`;
+  const words = ['Content-Type: text/plain; charset="UTF-8"', "Content-Transfer-Encoding: base64", "", wrapped64(Buffer.from(input.body.replace(/\r\n|\r|\n/g, "\r\n"), "utf8"))];
+  if (!input.pdfs?.length) return `${[...headers, ...words].join("\r\n")}\r\n`;
+
+  const edge = `dg_${randomBytes(18).toString("hex")}`;
+  const parts = [
+    words,
+    ...input.pdfs.map((p) => [`Content-Type: application/pdf; ${nameParams("name", p.name)}`, "Content-Transfer-Encoding: base64", `Content-Disposition: attachment; ${nameParams("filename", p.name)}`, "", wrapped64(p.data)]),
+  ];
+  return `${[...headers, `Content-Type: multipart/mixed; boundary="${edge}"`, "", ...parts.flatMap((p) => [`--${edge}`, ...p]), `--${edge}--`].join("\r\n")}\r\n`;
 }
 
 /** Gmail's API wants the message base64url-encoded. */

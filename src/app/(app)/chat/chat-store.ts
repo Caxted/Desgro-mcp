@@ -6,9 +6,18 @@
  * Browser only. Nothing here is imported by server code.
  */
 
+import { getLanguage } from "@/components/language";
+import { toldHistory } from "@/lib/chat/told";
+import { isSendIt, newMailLine, sentLine } from "@/lib/chat/voice-mail";
+import { scriptLanguage, type Language } from "@/lib/sarvam/languages";
+import { getWorkbook } from "./file-store";
+import { forgetPdfs, keepPdf, listPdfs, pdfAsBase64 } from "./pdf-store";
+
 export type Line = { label: string; value: string };
 
 export type Card =
+  | { kind: "file"; id: string; name: string; pages: number }
+  | { kind: "allow"; id: string; url: string; state?: "done" | "missed" }
   | {
       kind: "approval";
       id: string;
@@ -25,11 +34,19 @@ export type Card =
       title: string;
       lines: Line[];
       expiresInMinutes: number;
+      /** An email to send: saying "send it" also confirms it, unless there is a warning. */
+      email?: boolean;
+      warnings?: string[];
+      /** The id of the email it answers, so a corrected version still answers the same one. */
+      replyTo?: string;
+      /** Fingerprints of the PDFs that go with it. */
+      attached?: string[];
       state: "open" | "working" | "done" | "declined" | "failed";
       message?: string;
     };
 
-export type UiMessage = { id: string; role: "user" | "assistant"; text: string; cards: Card[]; error?: string; stopped?: boolean };
+export type UiMessage = { id: string; role: "user" | "assistant"; text: string; cards: Card[]; error?: string; stopped?: boolean; from?: "app"; mailIds?: string[] };
+// `from: "app"` marks words the app itself put in the conversation: new mail arriving (with its ids), or an email sent.
 export type ChatState = { messages: UiMessage[]; busy: boolean; status: string };
 
 const KEY = "dg_chat_v1";
@@ -116,25 +133,24 @@ function patchCard(cardId: string, change: (c: Extract<Card, { kind: "pending" }
   });
 }
 
-// ---------- what the model is told about earlier turns ----------
-
-/** The words of one message plus a note about each card, so the assistant knows what was shown and what happened to it. */
-function forTheModel(m: UiMessage): string {
-  const notes = m.cards.map((c) => {
-    if (c.kind === "approval") return `[A "Review and approve" button was shown for: ${c.summary}]`;
-    switch (c.state) {
-      case "done":
-        return `[The owner pressed Confirm. ${c.message ?? "Done."}]`;
-      case "declined":
-        return `[The owner said no to: ${c.title}]`;
-      case "failed":
-        return `[Confirm was pressed for "${c.title}" but it didn't go through.]`;
-      default:
-        return `[A card was shown for: ${c.title}. It is waiting for the owner to press Confirm.]`;
-    }
-  });
-  return [m.text.slice(0, 3000), ...notes].filter(Boolean).join("\n").slice(0, 3900);
+function markAllow(to: "done" | "missed") {
+  if (!state.messages.some((m) => m.cards.some((c) => c.kind === "allow" && c.state !== to))) return;
+  set({ ...state, messages: state.messages.map((m) => ({ ...m, cards: m.cards.map((c) => (c.kind === "allow" ? { ...c, state: to } : c)) })) });
 }
+
+/**
+ * Back from Google's page. If the Allow button was the last thing on screen, the question that needed it is asked again,
+ * so the owner doesn't have to. That only prepares the email: it still waits for their "send it".
+ */
+export function backFromGoogle(allowed: boolean) {
+  const { messages, busy } = chatStore.getSnapshot();
+  const waiting = messages[messages.length - 1]?.cards.some((c) => c.kind === "allow" && c.state !== "done");
+  markAllow(allowed ? "done" : "missed");
+  const question = messages.findLast((m) => m.role === "user")?.text;
+  if (allowed && waiting && question && !busy) void send(question);
+}
+
+const madePdfs = () => state.messages.flatMap((m) => m.cards).filter((c) => c.kind === "file");
 
 // ---------- actions ----------
 
@@ -142,7 +158,9 @@ type Event =
   | { type: "text"; text: string }
   | { type: "status"; text: string }
   | { type: "approval"; url: string; summary: string; changes: { field: string; from: string | null; to: string | null }[]; warnings: string[]; expiresInMinutes: number }
-  | { type: "pending"; token: string; title: string; lines: Line[]; expiresInMinutes: number }
+  | { type: "pending"; token: string; title: string; lines: Line[]; expiresInMinutes: number; email?: boolean; warnings?: string[]; replyTo?: string; attached?: string[] }
+  | { type: "file"; name: string; pages: number; base64: string }
+  | { type: "allow"; url: string }
   | { type: "error"; message: string }
   | { type: "done" };
 
@@ -165,14 +183,24 @@ function apply(event: Event) {
       }));
       break;
     case "pending":
+      if (event.email) markAllow("done"); // an email could be prepared, so sending is allowed
       patchLast((m) => ({
         ...m,
         cards: [
           ...m.cards,
-          { kind: "pending", id: uid(), state: "open", token: event.token, title: event.title, lines: event.lines, expiresInMinutes: event.expiresInMinutes },
+          { kind: "pending", id: uid(), state: "open", token: event.token, title: event.title, lines: event.lines, expiresInMinutes: event.expiresInMinutes, email: event.email, warnings: event.warnings, replyTo: event.replyTo, attached: event.attached },
         ],
       }));
       break;
+    case "allow":
+      patchLast((m) => (m.cards.some((c) => c.kind === "allow") ? m : { ...m, cards: [...m.cards, { kind: "allow", id: uid(), url: event.url }] }));
+      break;
+    case "file": {
+      const id = uid();
+      keepPdf(id, event.base64);
+      patchLast((m) => ({ ...m, cards: [...m.cards, { kind: "file", id, name: event.name, pages: event.pages }] }));
+      break;
+    }
     case "error":
       patchLast((m) => ({ ...m, error: event.message }));
       break;
@@ -185,27 +213,32 @@ export async function send(question: string): Promise<void> {
   const text = question.trim().slice(0, MAX_QUESTION_CHARS);
   if (!text || state.busy) return;
 
+  // Anything but "send it" closes an email that was waiting, so an older wording can never be sent by mistake.
+  for (const c of state.messages.flatMap((m) => m.cards)) if (c.kind === "pending" && c.email) declineCard(c.id);
+
   const user: UiMessage = { id: uid(), role: "user", text, cards: [] };
-  const history = [...state.messages, user].map((m) => ({ role: m.role, content: forTheModel(m) }));
+  const body = { messages: toldHistory([...state.messages, user]), language: getLanguage(), workbook: getWorkbook() };
+  chatActivity();
   set({ messages: [...state.messages, user, { id: uid(), role: "assistant", text: "", cards: [] }], busy: true, status: "Thinking…" });
 
   abort = new AbortController();
   try {
+    const pdfs = (await listPdfs(madePdfs()).catch(() => [])).map(({ name, size, sha256 }) => ({ name, size, sha256 }));
     const res = await fetch("/api/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ messages: history }),
+      body: JSON.stringify({ ...body, pdfs }),
       signal: abort.signal,
     });
     if (!res.ok || !res.body) {
-      const body = (await res.json().catch(() => ({}))) as { message?: unknown };
+      const answer = (await res.json().catch(() => ({}))) as { message?: unknown };
       const signedOut = res.status === 401;
       patchLast((m) => ({
         ...m,
         error: signedOut
           ? "You've been signed out. Refresh the page to sign in again."
-          : typeof body.message === "string"
-            ? body.message
+          : typeof answer.message === "string"
+            ? answer.message
             : "Couldn't reach Nila. Try again in a moment.",
       }));
       return;
@@ -238,6 +271,7 @@ export async function send(question: string): Promise<void> {
     }
   } finally {
     abort = null;
+    chatActivity();
     set({ ...state, busy: false, status: "" });
   }
 }
@@ -248,6 +282,7 @@ export function stop() {
 
 export function newChat() {
   abort?.abort();
+  forgetPdfs(madePdfs().map((c) => c.id));
   set(EMPTY);
 }
 
@@ -256,10 +291,13 @@ export async function confirmCard(cardId: string): Promise<void> {
   if (!card || card.kind !== "pending" || card.state !== "open") return;
   patchCard(cardId, (c) => ({ ...c, state: "working" }));
   try {
+    const wanted = new Set(card.attached);
+    const mine = wanted.size ? (await listPdfs(madePdfs())).filter((p) => wanted.delete(p.sha256)) : [];
+    const pdfs = await Promise.all(mine.map((p) => pdfAsBase64(p.id)));
     const res = await fetch("/api/chat/confirm", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ token: card.token }),
+      body: JSON.stringify({ token: card.token, ...(pdfs.length ? { pdfs } : {}) }),
     });
     const body = (await res.json().catch(() => ({}))) as { ok?: boolean; message?: unknown };
     const message = typeof body.message === "string" ? body.message : res.ok ? "Done." : "That didn't go through.";
@@ -271,4 +309,71 @@ export async function confirmCard(cardId: string): Promise<void> {
 
 export function declineCard(cardId: string) {
   patchCard(cardId, (c) => (c.state === "open" ? { ...c, state: "declined" } : c));
+}
+
+// ---------- email: "send it", and new mail arriving ----------
+
+/** The language being spoken: the one chosen for the app, or else the one Nila last answered in. */
+function talkLanguage(): Language {
+  const chosen = getLanguage();
+  if (chosen !== "en-IN") return chosen;
+  return scriptLanguage(state.messages.findLast((m) => m.role === "assistant" && m.text)?.text ?? "");
+}
+
+/**
+ * The email that "send it" would send: only one that is waiting in the very last message, so a "yes" to some later
+ * question can never send it. With a warning on it, the owner has to look and press Confirm.
+ */
+export function emailToSend(said: string): string | null {
+  if (state.busy || !isSendIt(said)) return null;
+  const waiting = (state.messages[state.messages.length - 1]?.cards ?? []).filter((c) => c.kind === "pending" && c.state === "open");
+  const [card] = waiting;
+  return waiting.length === 1 && card.kind === "pending" && card.email && !card.warnings?.length ? card.id : null;
+}
+
+/** Sends the email on a card, then says so in the conversation. `said` is what the owner said, if they didn't press. */
+export async function confirmEmail(cardId: string, said?: string): Promise<void> {
+  if (state.busy) return;
+  const language = talkLanguage();
+  const added: UiMessage[] = [{ id: uid(), role: "assistant", text: "", cards: [], from: "app" }];
+  if (said) added.unshift({ id: uid(), role: "user", text: said, cards: [] });
+  set({ messages: [...state.messages, ...added], busy: true, status: "Sending…" });
+  await confirmCard(cardId);
+  const card = state.messages.flatMap((m) => m.cards).find((c) => c.id === cardId);
+  // "Start a new chat" may have been pressed meanwhile: then there is nowhere to say it.
+  if (card) patchLast((m) => ({ ...m, text: sentLine(card.kind === "pending" && card.state === "done", language) }));
+  chatActivity();
+  set({ ...state, busy: false, status: "" });
+}
+
+const QUIET_MS = 60_000;
+const EMAIL_WAITING_MS = 5 * 60_000;
+let lastActivity = 0;
+/** Something is going on in the conversation, so new mail waits a little before it is announced. */
+export function chatActivity() {
+  lastActivity = Date.now();
+}
+
+const fresh = new Set<string>();
+/** True once for a message the app added during this visit: the moment to say it aloud. */
+export const takeFresh = (id: string): boolean => fresh.delete(id);
+
+/** Tells the owner about new mail in the conversation. False if this isn't a good moment: ask again later. */
+export function announceMail(mail: { id: string; from: string }[]): boolean {
+  chatStore.getSnapshot(); // reads the saved conversation first, if the chat hasn't been opened yet
+  const quiet = Date.now() - lastActivity;
+  const last = state.messages[state.messages.length - 1];
+  const emailWaiting = last?.cards.some((c) => c.kind === "pending" && c.email && c.state === "open");
+  if (state.busy || quiet < (emailWaiting ? EMAIL_WAITING_MS : QUIET_MS)) return false;
+  const message: UiMessage = {
+    id: uid(),
+    role: "assistant",
+    text: newMailLine(mail.map((m) => m.from), talkLanguage()),
+    cards: [],
+    from: "app",
+    mailIds: mail.map((m) => m.id),
+  };
+  fresh.add(message.id);
+  set({ ...state, messages: [...state.messages, message] });
+  return true;
 }

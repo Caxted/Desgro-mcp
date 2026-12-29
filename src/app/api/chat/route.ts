@@ -6,7 +6,12 @@ import { cleanHistory } from "@/lib/chat/history";
 import { runChat, type ChatEvent } from "@/lib/chat/run";
 import { openToolbox } from "@/lib/chat/toolbox";
 import { plainAssistantError, errorForLog } from "@/lib/chat/errors";
+import { cleanPdfs } from "@/lib/chat/attach";
+import { buildServer } from "@/lib/mcp-server";
+import type { MadeFile } from "@/lib/pdf/tool";
+import { isLanguage } from "@/lib/sarvam/languages";
 import { getProvider } from "@/lib/settings";
+import { cleanWorkbook } from "@/lib/workbook/types";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -41,7 +46,7 @@ export async function POST(req: NextRequest) {
   }
   const { client, model } = assistant;
 
-  let body: { messages?: unknown } = {};
+  let body: { messages?: unknown; language?: unknown; workbook?: unknown; pdfs?: unknown } = {};
   try {
     body = (await req.json()) as typeof body;
   } catch {
@@ -49,6 +54,9 @@ export async function POST(req: NextRequest) {
   }
   const history = cleanHistory(body.messages);
   if (!history) return json({ error: "bad_request", message: "Type a question first." }, 400);
+
+  const workbook = body.workbook == null ? null : cleanWorkbook(body.workbook);
+  if (body.workbook != null && !workbook) return json({ error: "bad_request", message: "That Excel file couldn't be read. Close it and open it again." }, 400);
 
   const encoder = new TextEncoder();
   const stream = new ReadableStream<Uint8Array>({
@@ -60,15 +68,19 @@ export async function POST(req: NextRequest) {
           /* the page was closed: nobody is listening any more */
         }
       };
+      const files: MadeFile[] = [];
       let toolbox: Awaited<ReturnType<typeof openToolbox>> | null = null;
       try {
-        toolbox = await openToolbox();
+        toolbox = await openToolbox(buildServer({ chat: true, files, workbook }));
         await runChat({
           client,
           model,
           toolbox,
           history,
+          files,
+          pdfs: cleanPdfs(body.pdfs),
           secret,
+          context: { language: isLanguage(body.language) ? body.language : undefined, fileName: workbook?.name },
           emit: send,
           signal: req.signal,
         });
