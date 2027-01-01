@@ -1,5 +1,7 @@
 import { randomBytes } from "node:crypto";
 import * as domain from "@/lib/domain";
+import { getEventDetails } from "@/lib/edits/calendar-edits";
+import { clip } from "@/lib/edits/errors";
 import { parseWhen, toIstString, whenText } from "@/lib/edits/times";
 import { refName } from "@/lib/chat/attach";
 import { claimProposal } from "@/lib/proposals";
@@ -56,6 +58,7 @@ const TITLES: Record<string, string> = {
   log_followup: "Add a follow-up",
   complete_followup: "Mark a follow-up as done",
   create_calendar_event: "Add a calendar event",
+  add_meet_link: "Add a Google Meet link",
   send_email: "Send this email",
 };
 
@@ -115,7 +118,20 @@ export async function describeCall(tool: string, args: Record<string, unknown>):
     ];
     return { title: TITLES[tool], lines: lines.filter((l) => l.value) };
   }
-  const entries = Object.entries(args).filter(([, v]) => v !== undefined && v !== null && plain(v) !== "");
+  if (tool === "add_meet_link") {
+    // The card names the event, not its id. An event that has a link already needs no card.
+    const event = await getEventDetails(plain(args.event_id ?? ""));
+    if (event.meet_link) throw new NotShowable(`That event already has a Google Meet link: ${event.meet_link}`);
+    return {
+      title: TITLES[tool],
+      lines: [
+        { label: "Event", value: clip(event.title, 200) },
+        { label: "When", value: event.when },
+        { label: "Google Meet link", value: "Yes" },
+      ].filter((l) => l.value),
+    };
+  }
+  const entries =Object.entries(args).filter(([, v]) => v !== undefined && v !== null && plain(v) !== "");
   if (entries.length > MAX_ARGS) throw new NotShowable("That has too many details to show for confirmation.");
   for (const [key, value] of entries) {
     if (plain(value).length > MAX_VALUE_CHARS) {
@@ -164,6 +180,8 @@ export function doneMessage(tool: string, args: Record<string, unknown>): string
       return "Follow-up marked as done.";
     case "create_calendar_event":
       return `Event added: ${text("title")}`;
+    case "add_meet_link":
+      return "Google Meet link added.";
     case "send_email":
       return `Email sent to ${Array.isArray(args.to) ? args.to.join(", ") : "them"}.`;
     default:

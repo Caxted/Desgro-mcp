@@ -1,8 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import CopyButton from "@/components/copy-button";
 import { Icon } from "@/components/icons";
 import MicButton from "@/components/mic-button";
+import { ReplyLanguagePicker } from "@/components/reply-language";
+import { VoicePicker } from "@/components/voice-choice";
+import WhatsAppLink from "@/components/whatsapp-link";
+import { SharePdf } from "@/components/whatsapp-share";
+import { meetInvite, type MeetShare } from "@/lib/whatsapp";
 import {
   MAX_QUESTION_CHARS,
   backFromGoogle,
@@ -23,13 +29,14 @@ import { FILE_TYPES } from "@/lib/workbook/types";
 import { getPdf } from "./pdf-store";
 import { closeFile, fileStore, openFile } from "./file-store";
 import { feedSpeech, speakerStore, startSpeaking, stopSpeaking, unlockSpeech } from "./speaker";
-import TranslatableText from "./translation";
+import SpokenText from "./spoken-text";
 
 const SUGGESTIONS = [
   "What's on my plate today?",
   "Read my new emails and tell me which need a reply",
   "How is my business doing?",
   "Which follow-ups are due?",
+  "Which Google Sheets do I have?",
   "Make a PDF report of my day",
 ];
 const EXPLAIN = "Explain this Excel file to me from start to finish.";
@@ -76,7 +83,7 @@ export default function ChatPanel({ initialQuestion, voice, allowed }: { initial
 
   // Keep the newest words in view while an answer is being written.
   useEffect(() => {
-    end.current?.scrollIntoView({ block: "end", behavior: "smooth" });
+    if (messages.length > 0) end.current?.scrollIntoView({ block: "end", behavior: "smooth" });
   }, [messages, status]);
 
   // Say the answer as it is written. Only an answer that was asked for in this visit: submit() starts it.
@@ -179,7 +186,7 @@ export default function ChatPanel({ initialQuestion, voice, allowed }: { initial
           <div className="chat-empty">
             <p className="chat-empty-title">Hi, I&apos;m Nila. How can I help today?</p>
             <p className="muted">
-              {voice ? "Press the microphone and just talk to me. " : "Ask in your own words. "}I can read your emails, explain an Excel file, and check your calendar and accounts.
+              {voice ? "Press the microphone and just talk to me. " : "Ask in your own words. "}I can read your emails, look things up in your Google Sheets, explain an Excel file, and check your calendar and accounts.
             </p>
             {voice && <MicButton big onText={heard} onStart={unlock} disabled={busy} />}
             <ul className="prompts">
@@ -302,6 +309,8 @@ export default function ChatPanel({ initialQuestion, voice, allowed }: { initial
             Send
           </button>
         )}
+        {/* Its own row inside the message box, so it is always in view at the bottom. */}
+        <ReplyLanguagePicker />
       </form>
 
       <p className="chat-foot muted small">
@@ -319,7 +328,8 @@ export default function ChatPanel({ initialQuestion, voice, allowed }: { initial
               }}
             >
               {speakOn ? "Turn the voice off" : "Turn the voice on"}
-            </button>
+            </button>{" "}
+            <VoicePicker />
           </>
         )}
         {!empty && (
@@ -349,11 +359,12 @@ function Message({ m, last, busy, voice, onConfirm }: { m: UiMessage; last: bool
   return (
     <div className="msg msg-bot">
       {m.text &&
-        (voice && !writing ? (
-          <TranslatableText text={m.text} />
+        (!writing ? (
+          // The app's own words ("You have a new email…") aren't something to send on.
+          <SpokenText text={m.text} voice={voice} share={m.from !== "app"} />
         ) : (
           // While it is still being written it is left alone, so half a sentence is never sent off to be translated.
-          <p className="msg-text" translate={writing ? "no" : undefined}>
+          <p className="msg-text" translate="no">
             {m.text}
           </p>
         ))}
@@ -399,12 +410,14 @@ function AllowCard({ c }: { c: Extract<Card, { kind: "allow" }> }) {
 function FileCard({ c }: { c: Extract<Card, { kind: "file" }> }) {
   /** A temporary address inside this browser. Null: the browser no longer has the file. */
   const [url, setUrl] = useState<string | null>("");
+  const [pdf, setPdf] = useState<Blob | null>(null);
   useEffect(() => {
     let gone = false;
     let made = "";
-    void getPdf(c.id).then((pdf) => {
+    void getPdf(c.id).then((found) => {
       if (gone) return;
-      if (pdf) made = URL.createObjectURL(pdf);
+      if (found) made = URL.createObjectURL(found);
+      setPdf(found);
       setUrl(made || null);
     });
     return () => {
@@ -431,6 +444,7 @@ function FileCard({ c }: { c: Extract<Card, { kind: "file" }> }) {
             <a className="btn btn-secondary" href={url} download={c.name}>
               Download
             </a>
+            {pdf && <SharePdf pdf={pdf} name={c.name} />}
           </div>
         )
       )}
@@ -476,6 +490,27 @@ function ApprovalCard({ c }: { c: Extract<Card, { kind: "approval" }> }) {
   );
 }
 
+/** A new Google Meet: its link, and ways to pass it on. */
+function MeetLink({ share }: { share: MeetShare }) {
+  return (
+    <>
+      <p className="meet-link" translate="no">
+        <a href={share.url} target="_blank" rel="noopener noreferrer">
+          {share.url}
+        </a>
+      </p>
+      <div className="btn-row">
+        <WhatsAppLink text={meetInvite(share)} className="btn btn-primary btn-sm" />
+        <CopyButton text={share.url} label="Copy link" />
+        <a className="btn btn-secondary btn-sm" href={share.url} target="_blank" rel="noopener noreferrer">
+          <Icon name="video" size={15} />
+          Join
+        </a>
+      </div>
+    </>
+  );
+}
+
 function PendingCard({ c, busy, onConfirm }: { c: PendingOne; busy: boolean; onConfirm: (c: PendingOne) => void }) {
   const settled = c.state === "done" || c.state === "declined" || c.state === "failed";
   return (
@@ -510,6 +545,7 @@ function PendingCard({ c, busy, onConfirm }: { c: PendingOne; busy: boolean; onC
           <Icon name="check" size={16} /> {c.message ?? "Done."}
         </p>
       )}
+      {c.state === "done" && c.share && <MeetLink share={c.share} />}
       {c.state === "declined" && <p className="muted small">{c.email ? "Not sent." : "Skipped. Nothing was changed."}</p>}
       {c.state === "failed" && (
         <p className="msg-error" role="alert">

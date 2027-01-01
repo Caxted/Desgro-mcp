@@ -69,19 +69,51 @@ export async function createCalendarEvent(input: {
       description: input.description,
       start: { dateTime: input.start_iso, timeZone: TIMEZONE },
       end: { dateTime: input.end_iso, timeZone: TIMEZONE },
-      ...(input.add_meet_link
-        ? {
-            conferenceData: {
-              createRequest: {
-                requestId: randomUUID(),
-                conferenceSolutionKey: { type: "hangoutsMeet" },
-              },
-            },
-          }
-        : {}),
+      ...(input.add_meet_link ? { conferenceData: newMeet() } : {}),
     },
   });
-  return simplifyEvent(res.data);
+  return simplifyEvent(input.add_meet_link ? await withMeetLink(cal, res.data) : res.data);
+}
+
+/** Puts a Google Meet video call on an event that is already there. An event that has one keeps it. */
+export async function addMeetLink(eventId: string) {
+  const cal = calendarClient();
+  const which = { calendarId: calendarId(), eventId };
+  const current = (await cal.events.get(which)).data;
+  if (current.status === "cancelled") throw new Error("That calendar event was already deleted.");
+  if (simplifyEvent(current).meet_link) return simplifyEvent(current);
+  const res = await cal.events.patch({
+    ...which,
+    conferenceDataVersion: 1,
+    sendUpdates: "none", // guests are not emailed about it
+    requestBody: { conferenceData: newMeet() },
+  });
+  return simplifyEvent(await withMeetLink(cal, res.data));
+}
+
+const newMeet = () => ({
+  createRequest: { requestId: randomUUID(), conferenceSolutionKey: { type: "hangoutsMeet" } },
+});
+
+/** How long to wait, each time, for a video call that Google is still making. */
+const MEET_WAITS_MS = [600, 1200, 2000];
+
+/**
+ * Google sometimes makes the video call a moment after it saves the event. Looks again a few times for its link.
+ * The event is saved by now, so nothing here may fail: without a link it is returned as it is.
+ */
+async function withMeetLink(cal: ReturnType<typeof calendarClient>, saved: Parameters<typeof simplifyEvent>[0]) {
+  let event = saved;
+  for (const wait of MEET_WAITS_MS) {
+    if (!event.id || simplifyEvent(event).meet_link || event.conferenceData?.createRequest?.status?.statusCode !== "pending") break;
+    await new Promise((resolve) => setTimeout(resolve, wait));
+    try {
+      event = (await cal.events.get({ calendarId: calendarId(), eventId: event.id })).data;
+    } catch {
+      break;
+    }
+  }
+  return event;
 }
 
 function simplifyEvent(e: {
@@ -93,7 +125,10 @@ function simplifyEvent(e: {
   hangoutLink?: string | null;
   location?: string | null;
   attendees?: unknown[] | null;
-  conferenceData?: { entryPoints?: { entryPointType?: string | null; uri?: string | null }[] | null } | null;
+  conferenceData?: {
+    entryPoints?: { entryPointType?: string | null; uri?: string | null }[] | null;
+    createRequest?: { status?: { statusCode?: string | null } | null } | null;
+  } | null;
 }) {
   const meet =
     e.hangoutLink ?? e.conferenceData?.entryPoints?.find((p) => p.entryPointType === "video")?.uri ?? "";

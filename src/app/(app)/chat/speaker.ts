@@ -3,6 +3,9 @@
  * away, and the next one is fetched while the current one plays. Browser only.
  */
 import { SILENCE, claimSpeech } from "@/components/read-aloud";
+import { getReplyLanguage } from "@/components/reply-language";
+import { getVoice } from "@/components/voice-choice";
+import { latinVoice } from "@/lib/chat/reply-language";
 import { forSpeech, nextPiece } from "@/lib/chat/spoken";
 import { scriptLanguage } from "@/lib/sarvam/languages";
 
@@ -66,7 +69,7 @@ async function fetchSound(piece: string, language: string, signal: AbortSignal):
   const res = await fetch("/api/speak", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ text: piece, language }),
+    body: JSON.stringify({ text: piece, language, voice: getVoice(), latin: latinVoice(getReplyLanguage()) }),
     signal,
   });
   const body = (await res.json().catch(() => ({}))) as { audio?: string[]; message?: string };

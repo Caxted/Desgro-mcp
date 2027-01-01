@@ -7,7 +7,9 @@ import { systemBlocks, type ChatContext } from "@/lib/chat/prompt";
 import { attachRef, choosePdfs, fingerprint, type Pdf } from "@/lib/chat/attach";
 import type { Toolbox } from "@/lib/chat/toolbox";
 import { DRAFTS_CONNECT_HREF } from "@/lib/problems";
-import { asksToSend, notReadyLine, owesPdf, refuses, wantsSent } from "@/lib/chat/voice-mail";
+import { replyNote, replyScript } from "@/lib/chat/reply-language";
+import { UNFINISHED, asksForMeet, asksToSend, madeUpMeet, meetNote, mentionsMeet, notReadyLine, owesMeet, owesPdf, refuses, ruledOutMeet, wantsSent } from "@/lib/chat/voice-mail";
+import { scriptLanguage } from "@/lib/sarvam/languages";
 import { NeedsEmailPermission, ProposalError } from "@/lib/edits/errors";
 import { prepareSend } from "@/lib/edits/gmail-send";
 import type { MadeFile } from "@/lib/pdf/tool";
@@ -57,6 +59,9 @@ const STATUS: Record<string, string> = {
   list_tasks: "Checking your tasks…",
   list_clients: "Checking your clients…",
   list_followups_due: "Checking your follow-ups…",
+  list_google_sheets: "Looking for your Google Sheets…",
+  describe_google_sheet: "Looking through the sheet…",
+  calculate_google_sheet: "Working out the figures…",
   get_spreadsheet: "Opening the sheet…",
   read_sheet_range: "Reading the sheet…",
   list_recent_meetings: "Looking at your recent meetings…",
@@ -65,7 +70,30 @@ const STATUS: Record<string, string> = {
 const NUDGE = {
   pdf: "[Note from the app: The owner asked for a PDF and has not been given one, because you did not call the make_pdf tool in this answer. You CAN make PDFs with it, whatever was said earlier. Look up anything you still need, then call make_pdf now. Only if you truly must ask the owner something first, answer with only the word NOTHING.]",
   email: "[Note from the app: No email is on the owner's screen, because you did not call the send_email tool in this answer. You CAN send email with it, and attach PDFs from this chat with attach_pdfs, whatever was said earlier. If they asked you to send something, or you told them an email is ready, call send_email now with the whole email (and reply_to_message_id if it is a reply). If you must ask them something first (such as the address), or no email was meant to be ready yet, answer with only the word NOTHING.]",
+  meet: "[Note from the app: No Google Meet link is being made, because in this answer you did not call create_calendar_event (with add_meet_link true) or add_meet_link. You CAN make Meet links with them, whatever was said earlier. If the owner asked for a Google Meet or a video meeting, call the right tool now (if they gave no time: starting now, for 30 minutes). Never write a meet link yourself. If you must ask them something first, or no new link was wanted, answer with only the word NOTHING.]",
 };
+/** What the owner typed or said in a message, without the app's note in front of it. */
+const ownWords = (content: string) => content.split("]\n").pop() ?? "";
+
+/**
+ * Whether a Meet link was asked for: in this question, or in the one before if the assistant only asked something back
+ * ("What time?"). `loosely` is enough to tick the option on an event; `plainly` is needed to insist on an event at all.
+ */
+function meetWanted(history: ChatMessage[]): { loosely: boolean; plainly: boolean } {
+  const question = ownWords(history[history.length - 1]?.content ?? "");
+  const before = history.slice(0, -1);
+  const answeringBack = before[before.length - 1]?.role === "assistant" && /[?？]\s*$/.test(before[before.length - 1].content);
+  const earlier = answeringBack && !ruledOutMeet(question) ? ownWords(before.findLast((m) => m.role === "user")?.content ?? "") : "";
+  return { loosely: mentionsMeet(question) || mentionsMeet(earlier), plainly: asksForMeet(question) || asksForMeet(earlier) };
+}
+
+/** Models often leave the Meet option off, or write it as text. Put right before the card is made, so the card shows it. */
+function withMeetOption(args: Record<string, unknown>, wanted: boolean): Record<string, unknown> {
+  const { add_meet_link: given, ...rest } = args;
+  const asked = given === "true" ? true : given === "false" ? false : (given ?? undefined);
+  const value = asked === undefined && wanted && !/^\s*reminder\b/i.test(String(args.title ?? "")) ? true : asked;
+  return value === undefined ? rest : { ...rest, add_meet_link: value };
+}
 /** The same limit as the tool itself, so a card is never shown for an email it would then refuse. */
 const MAX_EMAIL_CHARS = 4000;
 const statusFor = (tool: string) => STATUS[tool] ?? (tool.startsWith("propose_") ? "Getting that ready…" : "Working on it…");
@@ -98,8 +126,11 @@ export async function runChat(opts: RunOptions): Promise<void> {
   let cardShown = false;
   /** Set once the assistant has been told to really make the email or PDF it only talked about. Its words are then not shown again. */
   let nudged = false;
-  const question = opts.history[opts.history.length - 1]?.content.split("]\n").pop() ?? "";
-  let owed: "email" | "pdf" = "email";
+  const question = ownWords(opts.history[opts.history.length - 1]?.content ?? "");
+  const meet = meetWanted(opts.history);
+  /** What the lookups returned while answering. */
+  let looked = "";
+  let owed: "email" | "pdf" | "meet" = "email";
   let nothingToSend = false;
   /** The first answer was "I can't": then what is said after putting it right does need to be heard. */
   let refused = false;
@@ -111,7 +142,14 @@ export async function runChat(opts: RunOptions): Promise<void> {
     if (event.type === "pending" || event.type === "approval" || event.type === "file" || event.type === "allow") cardShown = true;
     opts.emit(event);
   };
-  const messages: Anthropic.MessageParam[] = opts.history.map((m) => ({ role: m.role, content: m.content }));
+  /** The language for the app's own lines: the one chosen under the chat, or else the one the answer is written in. */
+  const lineLanguage = () => (opts.context?.reply ? replyScript(opts.context.reply) : scriptLanguage(said));
+  // Only what the model is sent carries the note: the checks below still read the owner's own words from the history.
+  const note = opts.context?.reply ? `${replyNote(opts.context.reply)}\n` : "";
+  const messages: Anthropic.MessageParam[] = opts.history.map((m, i) => ({
+    role: m.role,
+    content: note && m.role === "user" && i === opts.history.length - 1 ? note + m.content : m.content,
+  }));
   let spoke = false;
 
   try {
@@ -141,11 +179,11 @@ export async function runChat(opts: RunOptions): Promise<void> {
       const reply = await stream.finalMessage();
 
       if (reply.stop_reason === "refusal") {
-        emit({ type: "text", text: `${spoke ? "\n\n" : ""}I can't help with that one.` });
+        emit({ type: "text", text: `${spoke ? "\n\n" : ""}${UNFINISHED.refused[lineLanguage()]}` });
         break;
       }
       if (reply.stop_reason === "max_tokens") {
-        emit({ type: "text", text: "\n\n(That answer got cut short. Try asking for a smaller piece.)" });
+        emit({ type: "text", text: `\n\n${UNFINISHED.cutShort[lineLanguage()]}` });
         break;
       }
       if (reply.stop_reason !== "tool_use") {
@@ -156,6 +194,7 @@ export async function runChat(opts: RunOptions): Promise<void> {
         if (cardShown) break;
         refused = refuses(said);
         if (toolbox.has("make_pdf") && owesPdf(question, said)) owed = "pdf";
+        else if (toolbox.has("add_meet_link") && meet.plainly && owesMeet(said, opts.history.map((m) => m.content).join("\n"), looked)) owed = "meet";
         else if (!toolbox.has("send_email") || !(asksToSend(said) || (refused && !triedToSend && wantsSent(question)))) break;
         nudged = true;
         messages.push({ role: "assistant", content: reply.content }, { role: "user", content: NUDGE[owed] });
@@ -168,7 +207,9 @@ export async function runChat(opts: RunOptions): Promise<void> {
       for (const block of reply.content) {
         if (block.type !== "tool_use") continue;
         if (block.name === "send_email") triedToSend = true;
-        results.push(await answerToolCall(block, toolbox, secret, emit, pdfs));
+        const result = await answerToolCall(block, toolbox, secret, emit, pdfs, meet.loosely);
+        results.push(result);
+        if (typeof result.content === "string") looked += `\n${result.content}`;
         for (const file of opts.files?.splice(0) ?? []) {
           const data = Buffer.from(file.base64, "base64");
           pdfs.push({ name: file.name, sha256: fingerprint(data), size: data.length });
@@ -179,11 +220,17 @@ export async function runChat(opts: RunOptions): Promise<void> {
       if (nudged && !refused && cardShown) break; // the words were already said; only the email or PDF was missing
 
       if (round === MAX_TOOL_ROUNDS - 1 && !nudged) {
-        emit({ type: "text", text: "\n\nI stopped here because that was taking too many steps. Ask me again, more simply, and I'll pick it up." });
+        emit({ type: "text", text: `\n\n${UNFINISHED.tooManySteps[lineLanguage()]}` });
       }
     }
+    const meetOwed = nudged && owed === "meet";
+    const madeUp = meetOwed && madeUpMeet(said, opts.history.map((m) => m.content).join("\n"));
     if (refused && nudged && cardShown && late.trim()) emit({ type: "text", text: `\n\n${late.trim()}` });
-    if (nudged && !cardShown && !nothingToSend) emit({ type: "text", text: `\n\n${notReadyLine(said, owed)}` });
+    // The first words may have spoken as if the link already existed: say what the card below still needs.
+    else if (meetOwed && cardShown) emit({ type: "text", text: `\n\n${meetNote(said, true, madeUp, lineLanguage())}` });
+    if (nudged && !cardShown && (madeUp || !nothingToSend)) {
+      emit({ type: "text", text: `\n\n${owed === "meet" ? meetNote(said, false, madeUp, lineLanguage()) : notReadyLine(said, owed, lineLanguage())}` });
+    }
   } catch (e) {
     if (signal?.aborted) return; // the owner pressed Stop or closed the page
     console.error("[assistant]", errorForLog(e));
@@ -196,10 +243,12 @@ async function answerToolCall(
   toolbox: Toolbox,
   secret: string,
   emit: (event: ChatEvent) => void,
-  pdfs: Pdf[]
+  pdfs: Pdf[],
+  wantsMeet: boolean
 ): Promise<Anthropic.ToolResultBlockParam> {
   const name = block.name;
-  const args = block.input && typeof block.input === "object" && !Array.isArray(block.input) ? (block.input as Record<string, unknown>) : {};
+  const given = block.input && typeof block.input === "object" && !Array.isArray(block.input) ? (block.input as Record<string, unknown>) : {};
+  const args = name === "create_calendar_event" ? withMeetOption(given, wantsMeet) : given;
   const reply = (content: string, isError = false): Anthropic.ToolResultBlockParam => ({
     type: "tool_result",
     tool_use_id: block.id,

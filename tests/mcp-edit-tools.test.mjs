@@ -82,7 +82,7 @@ const PROPOSALS = [
 test("the nine editing tools are all registered, and every one is marked read-only", async () => {
   const { tools } = await (await connect()).listTools();
   const names = tools.map((t) => t.name);
-  assert.equal(names.length, 35); // 16 + read_new_emails + the 9 editing tools + get_reminders + the 2 Meet tools + the 6 Tally tools
+  assert.equal(names.length, 38); // 16 + read_new_emails + the 9 editing tools + get_reminders + the 2 Meet tools + the 6 Tally tools
   for (const n of NEW_TOOLS) {
     assert.ok(names.includes(n), `${n} is registered`);
     assert.equal(tools.find((t) => t.name === n).annotations?.readOnlyHint, true, `${n} must not change anything by itself`);

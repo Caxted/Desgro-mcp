@@ -22,7 +22,7 @@ The app is built for **one business** (one owner's Google connection). That is t
 
 ## B. Google Cloud (in the client's project)
 
-1. **APIs & Services → Library**: enable **Google Sheets API**, **Google Calendar API**, **Gmail API**, and (for meeting notes) **Google Meet REST API**.
+1. **APIs & Services → Library**: enable **Google Sheets API**, **Google Calendar API**, **Gmail API**, **Google Drive API** (to find sheets by name), and (for meeting notes) **Google Meet REST API**.
 2. **OAuth consent screen**:
    - Client uses **Google Workspace** (work email on their own domain)? Choose **Internal**. Done, no warning screens, no weekly reconnect.
    - Client uses a plain **@gmail.com**? Choose **External**, fill in app name + their email, then press **Publish app** so the status says **In production**.
@@ -59,6 +59,8 @@ Then push to a repository the client owns (their GitHub), and **import it in Ver
 
 **Storage first:** Vercel project → **Storage → Create → Upstash Redis** (free tier is plenty) → connect it to this project.
 Vercel adds `KV_REST_API_URL` and `KV_REST_API_TOKEN` itself. Without this, "Connect Google" cannot save itself, and Setup shows a warning.
+
+**Phone notifications:** also **Storage → Upstash → QStash** (free) → connect it to this project. It adds `QSTASH_TOKEN`. Without it, notices come only while the site is open in a tab (cards inside the app, and pop-ups on a computer).
 
 Then **Settings → Environment Variables**:
 
@@ -114,7 +116,12 @@ Then **redeploy** so the settings take effect.
 - [ ] **"Add a task: handover test, due Friday."** A **Confirm** card appears with the task shown in plain words. Press **Not now**; nothing is added. Ask again, press **Confirm**; the task appears in the Tasks tab of the sheet. Press Confirm on the same card again: refused.
 - [ ] **"Move my <a test event> to 3pm."** The assistant shows a link to the review page. Open it, check the before/after, press **Approve**; the event moves in Google Calendar. Reopen the link: it says "This change was already handled".
 - [ ] **Open an old link after waiting 30+ minutes** (or just trust the test): it says "This link isn't valid any more".
-- [ ] **"Set up a video call with <someone> tomorrow at 3pm."** The card shows "Google Meet link: Yes". Press **Confirm**; the event appears in Google Calendar with a Meet link that opens a real call.
+- [ ] **"Set up a video call with <someone> tomorrow at 3pm."** The card shows "Google Meet link: Yes". Press **Confirm**; the event appears in Google Calendar with a Meet link that opens a real call. The card shows the link: press **Send on WhatsApp** and send it to yourself.
+- [ ] **"Add a Meet link to <a test event that has none>."** Confirm, and check the link appears on that event in Google Calendar.
+- [ ] **"Remind me in 20 minutes to test the reminder."** Confirm. With notifications on (press **Turn on** on the phone first), close the app: the notice should arrive at about that time.
+- [ ] **WhatsApp**, on the client's phone: press **Send on WhatsApp** under an answer, and again on a PDF (ask for one). Check that the words and the file arrive.
+- [ ] **Reply language:** inside Nila's message box, "Nila replies in" starts on **Malayalam**. Ask a question in English: the answer comes in Malayalam. Switch to **English + Malayalam** and ask again: the answer comes in Malayalam written in English letters (**English + Hindi** does the same with Hindi). Then ask for an email to someone: Nila talks in the chosen language and the email itself is in English. Have the client try the two "+" choices, press **Read aloud** on an answer, and say whether the wording and the voice sound natural.
+- [ ] **Voices and accent** *(with a Sarvam key)*: choose **Female** under the message box and press **Read aloud** on an English answer, then in Hindi and in Malayalam. Then have the client ask a question by microphone in their own way of speaking, mixing languages and naming a real client, and check the words and the name come out right. **Tried against the real service with test sentences only, not with a person speaking.**
 - [ ] **Meeting notes** (only if the client has Google Workspace with transcription): in Setup press **Allow** next to "Meeting notes (Google Meet)", hold a short test call with transcription turned on, then ask "What were the action items in my last meeting?" It should quote the call, offer tasks one at a time, and add nothing until each Confirm. On a free Gmail account, the Recent meetings card lists calls but says "No transcript"; that is expected.
 - [ ] **Look at the answer quality** on three questions the client really asks (e.g. "Who do I owe a reply?"). If the wording is off, tell me; the instructions are in `src/lib/chat/prompt.ts`.
 - [ ] **Connection key** *(only if they want it)*: Setup → **Create my connection key**, paste the command in a terminal, then `claude mcp list` shows `desgro` as connected and "give me my daily summary" works. **Not yet tried by the developer against a real live site** (the key flow and the MCP tools were checked end to end on a local build with a real MCP client).
@@ -149,13 +156,14 @@ Then **redeploy** so the settings take effect.
 
 ## H. What to tell the client (short version)
 
-- **Open the site, sign in.** Today shows what needs them now. **Nila**, the AI assistant, answers questions in plain English.
+- **Open the site, sign in.** Today shows what needs them now. **Nila**, the AI assistant, answers questions in plain words. It replies in Malayalam to begin with; English, Hindi, or Malayalam or Hindi typed in English letters ("English + Malayalam", "English + Hindi") can be picked inside the message box.
 - The assistant **never changes anything on its own**: anything that adds or edits shows a card with **Confirm / Not now**. Bigger changes (moving events, editing sheet cells, saving a draft) open a review page first.
 - It **sends an email only after they agree** to the one on screen, by pressing **Confirm and send** or saying "send it". It says when new mail arrives **only while the site is open in a browser tab**.
 - **Connecting other AI apps is optional** (Setup → Connect other AI apps). The key is theirs: shown once, kept only as a fingerprint. Treat it like a password, because it opens their calendar, sheet and inbox to whichever app holds it. If it leaks or is lost: **Make a new key**.
 - Chat history stays **in that browser only**. "Start a new chat" wipes it.
 - Costs: Vercel and Upstash on their plans, plus **Anthropic usage**, which grows with how much they chat. Check usage in console.anthropic.com.
-- Meeting pop-ups work **only while the site is open in a browser tab**. They do not reach a closed phone.
+- **Notifications:** press **Turn on** once on each phone. One comes 15 to 20 minutes before each meeting, one at the time of each reminder ("remind me at 4 to call Ravi"), at 8 AM one with what is due, and at 8 PM one with tomorrow's meetings and reminders, even when the app is closed. On an iPhone, add the site to the Home Screen first.
+- **WhatsApp:** the **Send on WhatsApp** button opens WhatsApp with the words or the PDF ready. **They** choose who gets it and press send; the app never sends there by itself.
 - **On a phone, put it on the home screen:** open the site, then iPhone: Share, Add to Home Screen. Android Chrome: menu, Install app. It then opens like an app. It does not work offline (on purpose: it shows private data).
 
 ---
@@ -185,5 +193,8 @@ Then **redeploy** so the settings take effect.
 - **One owner.** Everyone in `ALLOWED_EMAILS` shares the one Google connection and can see that inbox.
 - **Not yet run with a real Anthropic key.** The live Vercel + Upstash site has been checked by signing in, connecting Google and reading real data; the assistant was tested with a scripted stand-in only. Real writes to Google have been tried once (adding a task, see section F); the Approve page's edits to a real event or cell have not. Section F is where they get checked.
 - The assistant is a language model: it can misread an email or sound sure when it is wrong. That is why every change needs a Confirm or an Approve.
-- Reminders reach them only in an open browser tab. Email / WhatsApp / push reminders are not built.
+- **The reply language is an instruction to the AI, not a guarantee.** In tests with Gemini's small model and stand-in data, one of three PDFs asked for in English came out in Malayalam while Malayalam was selected. Saying "PDF in English" worked all three times. The same model's Malayalam in English letters was sometimes awkward, with an odd Tamil-sounding word.
+- Notifications come at fixed times: 15 to 20 minutes before a meeting, within a few minutes of a reminder's time, 8 AM for tasks and follow-ups that are due, and 8 PM for tomorrow. A meeting added less than 15 minutes ahead is announced at the next 5-minute check. A reminder is a calendar event whose title starts with "Reminder:". Reminders by email or WhatsApp are not built.
+- **WhatsApp is hand-sent.** The app can't send a message by itself. A very long answer goes through the phone's Share window or is copied; where that window can't take a PDF, it is downloaded to attach by hand.
+- **Google Meet links, WhatsApp sharing and notifications have been tried only against stand-ins**, not on a real account and phone. The women's voices and the accent settings are accepted by the real Sarvam service but haven't been tried with a person speaking. Section F checks them.
 - **Tally is read-only and mostly built, but never run on a real Tally.** It gives ledger balances, profit and loss, stock, sales and purchases (vehicle / spare / service) and fixed assets for each company, on Today and the Accounts page. **Receipts and payments are not built** (they need voucher-level exports). The vehicle / spare / service split is made by matching words against the names of the client's stock groups and sales and purchase ledgers, not by anything Tally labels, so it depends on how they named things (editable in Setup; unmatched shows as "Other"). The profit and loss is computed by this app from ledger balances, not copied from Tally's own report, and Tally's debit/credit sign convention is a setting to confirm on first connection. Reaching Tally from the internet needs a tunnel or gateway set up by whoever looks after the office computer; if that computer is off or TallyPrime is closed, the cards say so.

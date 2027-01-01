@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import { AlertsToggle } from "@/components/meeting-alerts";
+import { pushReady } from "@/lib/push";
 import { Icon } from "@/components/icons";
 import { Callout, Card, LinkButton, Pill } from "@/components/ui";
 import { appUrl, requireSession } from "@/lib/auth";
@@ -277,6 +279,36 @@ export default async function SetupPage({
       </Step>
 
       {/* ---------- optional: translation and voice ---------- */}
+      <Card id="notifications" title="Notifications on your phone" icon="bell" aside={pushReady() ? <Pill tone="ok">Ready</Pill> : <Pill>Not set up</Pill>}>
+        {pushReady() ? (
+          <>
+            <p className="muted">
+              A notification 15 to 20 minutes before each meeting, one at the time of each reminder you asked Nila for, one at 8 AM with the tasks and
+              follow-ups that are due, and one at 8 PM with tomorrow&apos;s calendar, even when the app is closed. Turn it on once on each phone or computer
+              that should get them.
+            </p>
+            <AlertsToggle />
+          </>
+        ) : (
+          <>
+            <p className="muted">
+              To reach your phone while the app is closed, this site needs a small free clock called QStash. On Vercel, open this project and:
+            </p>
+            <ol className="keysteps">
+              <li>
+                Open <strong>Storage</strong>, choose <strong>Upstash</strong>, then <strong>QStash</strong>, and connect it to this project.
+              </li>
+              <li>
+                Check that <code>QSTASH_TOKEN</code> is now listed under <strong>Settings, Environment Variables</strong>.
+              </li>
+              <li>
+                Open <strong>Deployments</strong> and <strong>Redeploy</strong> the newest one. Then come back here and press Turn on.
+              </li>
+            </ol>
+          </>
+        )}
+      </Card>
+
       <Card id="voice" title="Translation and voice (Sarvam)" icon="globe" aside={sarvam ? <Pill tone="ok">Ready</Pill> : <Pill>Optional</Pill>}>
         <p className="muted">
           Adds a language button at the top (English, Malayalam, Hindi), &ldquo;Read aloud&rdquo; under Nila&apos;s replies and a

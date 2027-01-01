@@ -1,68 +1,72 @@
 /*
-  DesGro Daily Tracker: one small design system, light and dark.
-  Principles: plain words, one next step per card, quiet colour (DesGro red is an accent, never an alarm),
-  and nothing on screen that needs a manual to read.
+  DesGro Daily: one small design system.
+  "Nila" is Malayalam for moonlight, and the name of Kerala's river. So: deep river teal, pale water, and one
+  moon-yellow accent that belongs to Nila (her microphone, the mark, the sign-in picture) and to nothing else.
+  Principles: plain words, one next step per card, colour that is never an alarm by accident.
+  Light is the normal look; dark is a choice in the account menu (html[data-theme="dark"]).
 */
 
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
 
-  --bg: #f6f5f2;
+  --bg: #eef3f3;
   --surface: #ffffff;
-  --surface-2: #f1f0ec;
-  --line: #e6e4de;
-  --line-strong: #d3d0c7;
-  --text: #16181c;
-  --muted: #666b73;
+  --surface-2: #e6eded;
+  --line: #d8e2e2;
+  --line-strong: #b3c4c5;
+  --text: #10282e;
+  --muted: #50676c;
 
-  --brand: #e8001d; /* DesGro red: logo + tiny accents only */
-  --ink: #0b0b0c; /* primary buttons */
+  --brand: #0b5c66;
+  --ink: #0e4a54; /* primary buttons */
   --ink-text: #ffffff;
-  --focus: #2f6fed;
+  --moon: #f6d365;
+  --moon-text: #14262b;
+  --focus: #0a7c8a;
 
   --ok: #16703f;
-  --ok-bg: #e5f4ea;
-  --warn: #8f5200;
-  --warn-bg: #fdf0d5;
+  --ok-bg: #e1f3e8;
+  --warn: #8a5200;
+  --warn-bg: #fcf0d2;
   --bad: #b3261e;
   --bad-bg: #fcebe9;
-  --info: #1f4fc4;
-  --info-bg: #e8effd;
+  --info: #1b5a86;
+  --info-bg: #e0eef7;
   --danger: #c5281c; /* solid "delete" buttons */
 
-  --radius: 16px;
-  --shadow: 0 1px 2px rgb(20 22 26 / 0.04), 0 2px 10px rgb(20 22 26 / 0.04);
+  --radius: 18px;
+  --lift: 0 12px 36px rgb(14 74 84 / 0.16); /* only for things that float above the page */
 
-  --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font: var(--font-latin), var(--font-malayalam), var(--font-devanagari), system-ui, sans-serif;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0b0b0c;
-    --surface: #141416;
-    --surface-2: #1c1c1f;
-    --line: #26262a;
-    --line-strong: #37373d;
-    --text: #f2f2f4;
-    --muted: #9b9ba4;
+:root[data-theme="dark"] {
+  color-scheme: dark;
 
-    --brand: #ff4258;
-    --ink: #f4f4f6;
-    --ink-text: #0b0b0c;
-    --focus: #7aa7ff;
+  --bg: #0c1c22;
+  --surface: #13272e;
+  --surface-2: #1b333b;
+  --line: #24404a;
+  --line-strong: #41626d;
+  --text: #e7f0ef;
+  --muted: #9ab0b5;
 
-    --ok: #62d08f;
-    --ok-bg: #10281a;
-    --warn: #f0bd5c;
-    --warn-bg: #2a2010;
-    --bad: #ff8f86;
-    --bad-bg: #2d1514;
-    --info: #8db3ff;
-    --info-bg: #14203a;
+  --brand: #f3d27a;
+  --ink: #f3d27a;
+  --ink-text: #14262b;
+  --focus: #7fd0db;
 
-    --shadow: none;
-  }
+  --ok: #6fd39a;
+  --ok-bg: #12352a;
+  --warn: #f0bd5c;
+  --warn-bg: #33290f;
+  --bad: #ff9b92;
+  --bad-bg: #3a1d1d;
+  --info: #93c9ee;
+  --info-bg: #14323f;
+
+  --lift: 0 12px 36px rgb(0 0 0 / 0.4);
 }
 
 /* ---------- base ---------- */
@@ -86,7 +90,7 @@ body {
   min-height: 100vh;
   background: var(--bg);
   color: var(--text);
-  font: 15px/1.55 var(--font);
+  font: 16px/1.55 var(--font);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -218,7 +222,7 @@ code {
 }
 
 .page-head h1 {
-  font-size: 27px;
+  font-size: 30px;
   line-height: 1.15;
   letter-spacing: -0.025em;
 }
@@ -256,12 +260,10 @@ code {
   letter-spacing: -0.02em;
 }
 
-.brand-dot {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: var(--brand);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--brand) 18%, transparent);
+.brand-mark {
+  flex: none;
+  width: 32px;
+  height: 32px;
 }
 
 .brand-sub {
@@ -356,7 +358,7 @@ code {
   border: 1px solid var(--line);
   border-radius: 16px;
   background: var(--surface);
-  box-shadow: 0 14px 44px rgb(0 0 0 / 0.2);
+  box-shadow: var(--lift);
   animation: pop 0.14s ease-out;
 }
 
@@ -422,8 +424,8 @@ code {
   gap: 3px;
   min-width: 0;
   color: var(--muted);
-  font-size: 11px;
-  font-weight: 620;
+  font-size: 13px;
+  font-weight: 600;
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -445,8 +447,8 @@ code {
 }
 
 .tab[aria-current="page"] .tab-icon {
-  color: var(--brand);
-  background: color-mix(in srgb, var(--brand) 14%, transparent);
+  color: var(--ink-text);
+  background: var(--ink);
 }
 
 /* ----- wide screens: sidebar ----- */
@@ -496,8 +498,8 @@ code {
     border-radius: 12px;
     background: none;
     color: var(--muted);
-    font-size: 14.5px;
-    font-weight: 580;
+    font-size: 16px;
+    font-weight: 550;
     text-align: left;
     cursor: pointer;
     transition: background 0.15s, color 0.15s;
@@ -509,12 +511,8 @@ code {
   }
 
   .side-link[aria-current="page"] {
-    background: var(--surface-2);
-    color: var(--text);
-  }
-
-  .side-link[aria-current="page"] svg {
-    color: var(--brand);
+    background: var(--ink);
+    color: var(--ink-text);
   }
 
   .sidebar-foot {
@@ -560,7 +558,7 @@ code {
   }
 
   .page-head h1 {
-    font-size: 32px;
+    font-size: 38px;
   }
 
   .page-actions {
@@ -580,7 +578,6 @@ code {
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  box-shadow: var(--shadow);
 }
 
 .card-head {
@@ -591,11 +588,11 @@ code {
 
 .card-icon {
   display: grid;
-  color: var(--muted);
+  color: var(--brand);
 }
 
 .card-title {
-  font-size: 16px;
+  font-size: 18px;
 }
 
 .card-sub {
@@ -618,6 +615,19 @@ code {
   margin-top: 8px;
   padding-top: 14px;
   border-top: 1px solid var(--line);
+}
+
+/* The offer to turn notifications on, above the chat */
+.alerts-offer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin-top: 14px;
+  padding: 12px 14px 12px 16px;
+  border-radius: 14px;
+  background: var(--surface-2);
 }
 
 .count {
@@ -1129,12 +1139,40 @@ details.more > :not(summary) {
 
 .auth-brand {
   padding: calc(30px + var(--safe-t)) 24px 76px;
-  background: radial-gradient(520px 260px at 0% 0%, rgb(232 0 29 / 0.3), transparent 70%), #0b0b0c;
-  color: #f4f4f6;
+  position: relative;
+  overflow: hidden;
+  background: #0e4a54;
+  color: #f2f8f7;
+}
+
+.auth-brand > :not(.auth-scene) {
+  position: relative;
+}
+
+.auth-brand .brand-mark {
+  outline: 1px solid rgb(255 255 255 / 0.16);
+  border-radius: 8px;
+}
+
+.auth-moon {
+  position: absolute;
+  top: calc(28px + var(--safe-t));
+  right: 30px;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: #f6d365;
+  box-shadow:
+    0 0 0 10px rgb(246 211 101 / 0.14),
+    0 0 0 24px rgb(246 211 101 / 0.07);
+}
+
+.auth-river {
+  display: none;
 }
 
 .auth-brand .brand-sub {
-  color: rgb(255 255 255 / 0.55);
+  color: rgb(255 255 255 / 0.72);
 }
 
 .auth-headline {
@@ -1150,6 +1188,7 @@ details.more > :not(summary) {
 }
 
 .auth-panel {
+  position: relative; /* above the banner it overlaps */
   flex: 1;
   display: flex;
   justify-content: center;
@@ -1165,7 +1204,7 @@ details.more > :not(summary) {
   border: 1px solid var(--line);
   border-radius: 24px;
   background: var(--surface);
-  box-shadow: 0 10px 40px rgb(20 22 26 / 0.12);
+  box-shadow: var(--lift);
   text-align: center;
 }
 
@@ -1216,9 +1255,36 @@ details.more > :not(summary) {
     flex: 0 0 46%;
     display: flex;
     flex-direction: column;
-    justify-content: space-between;
     padding: 52px 64px;
-    background: radial-gradient(760px 520px at 0% 0%, rgb(232 0 29 / 0.32), transparent 65%), #0b0b0c;
+    background: linear-gradient(#0e4a54 76%, #0a3a43 76%);
+  }
+
+  .auth-moon {
+    top: 130px;
+    right: 90px;
+    width: 112px;
+    height: 112px;
+    box-shadow:
+      0 0 0 22px rgb(246 211 101 / 0.13),
+      0 0 0 54px rgb(246 211 101 / 0.06);
+  }
+
+  /* The bright lines on the water sit exactly under the moon. */
+  .auth-river {
+    display: block;
+    position: absolute;
+    right: 0;
+    top: calc(76% + 14px);
+    width: 292px;
+    fill: none;
+    stroke: #f6d365;
+    stroke-width: 5;
+    stroke-linecap: round;
+    opacity: 0.75;
+  }
+
+  .auth-pitch {
+    margin-top: clamp(40px, 12vh, 130px);
   }
 
   .auth-brand .brand {
@@ -1227,10 +1293,10 @@ details.more > :not(summary) {
 
   .auth-headline {
     margin-top: 0;
-    max-width: 15ch;
+    max-width: 9ch;
     text-wrap: balance;
-    font-size: 44px;
-    line-height: 1.08;
+    font-size: 56px;
+    line-height: 1;
   }
 
   .auth-points {
@@ -1244,8 +1310,9 @@ details.more > :not(summary) {
     display: flex;
     align-items: center;
     gap: 14px;
-    color: rgb(255 255 255 / 0.78);
-    font-size: 15px;
+    color: rgb(255 255 255 / 0.88);
+    font-size: 17px;
+    max-width: 440px;
   }
 
   .auth-point-icon {
@@ -1255,8 +1322,8 @@ details.more > :not(summary) {
     width: 34px;
     height: 34px;
     border-radius: 11px;
-    background: rgb(255 255 255 / 0.09);
-    color: #fff;
+    background: rgb(255 255 255 / 0.1);
+    color: #f6d365;
   }
 
   .auth-panel {
@@ -1267,8 +1334,7 @@ details.more > :not(summary) {
 
   .auth-card {
     padding: 40px 36px 32px;
-    box-shadow: var(--shadow);
-  }
+    }
 }
 
 /* ---------- review & approve ---------- */
@@ -1291,8 +1357,6 @@ details.more > :not(summary) {
   color: var(--muted);
   font-size: 12px;
   font-weight: 650;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 
 .diff-head > *,
@@ -1335,8 +1399,6 @@ details.more > :not(summary) {
   color: var(--muted);
   font-size: 11px;
   font-weight: 650;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
 }
 
 .block {
@@ -1348,8 +1410,6 @@ details.more > :not(summary) {
   font-size: 13px;
   color: var(--muted);
   font-weight: 650;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 
 .block-text {
@@ -1471,8 +1531,6 @@ details.more > :not(summary) {
   color: var(--muted);
   font-size: 12px;
   font-weight: 650;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 
 .ai-note blockquote {
@@ -1515,7 +1573,7 @@ details.more > :not(summary) {
 
 @media (max-width: 560px) {
   .page-head h1 {
-    font-size: 25px;
+    font-size: 29px;
   }
 
   .card {
@@ -1606,7 +1664,7 @@ details.more > :not(summary) {
     background: color-mix(in srgb, var(--surface) 94%, transparent);
     -webkit-backdrop-filter: blur(10px);
     backdrop-filter: blur(10px);
-    box-shadow: 0 8px 28px rgb(20 22 26 / 0.12);
+    box-shadow: var(--lift);
   }
 
   .approve-actions .btn {
@@ -1697,16 +1755,12 @@ details.more > :not(summary) {
   white-space: pre-wrap;
 }
 
-.msg-langs {
+.speak-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 12px;
-  margin-top: 6px;
-}
-
-.msg-langs button[aria-pressed="true"] {
-  font-weight: 700;
+  gap: 10px;
+  margin-top: 12px;
 }
 
 /* ----- language picker, read aloud, choosing the AI ----- */
@@ -1740,6 +1794,54 @@ details.more > :not(summary) {
   line-height: 1.3;
 }
 
+/* The language Nila answers in: a second row inside the message box. */
+.replypick {
+  display: flex;
+  flex-basis: 100%;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 8px 0;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.replypick select {
+  font: inherit;
+  font-size: 13px;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  min-height: 32px;
+  padding: 4px 8px;
+}
+
+/* Male or female voice, under the chat box. */
+.voicepick {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-inline: 8px;
+  white-space: nowrap;
+}
+
+.voicepick-btn {
+  padding: 3px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.voicepick-btn[aria-pressed="true"] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--ink-text);
+}
+
 .langbar {
   display: none;
 }
@@ -1753,9 +1855,40 @@ details.more > :not(summary) {
 }
 
 .speak {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
+  height: 50px;
+  padding: 0 22px 0 18px;
+  gap: 10px;
+  border-radius: 999px;
+  font-size: 17px;
+}
+
+.speak svg {
+  width: 22px;
+  height: 22px;
+  color: var(--brand);
+}
+
+/* What to do next, when the Share window couldn't take it. On its own line in a row of buttons. */
+.share-note {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.share-note a {
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.meet-link {
+  margin-top: 6px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.meet-link a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .choices {
@@ -1820,8 +1953,8 @@ details.more > :not(summary) {
   display: flex;
   flex-direction: column-reverse;
   align-items: center;
-  gap: 12px;
-  margin: 24px 0;
+  gap: 42px;
+  margin: 48px 0 40px;
 }
 
 .mic-big .mic-btn {
@@ -1830,11 +1963,22 @@ details.more > :not(summary) {
   height: 104px;
   padding: 0;
   border-radius: 50%;
+  background: var(--moon);
+  color: var(--moon-text);
+  box-shadow:
+    0 0 0 12px color-mix(in srgb, var(--moon) 34%, transparent),
+    0 0 0 26px color-mix(in srgb, var(--moon) 16%, transparent);
+}
+
+.mic-big .mic-btn:hover {
+  background: color-mix(in srgb, var(--moon) 88%, #fff);
+  color: var(--moon-text);
 }
 
 .mic-big .mic-btn.on {
   background: var(--bad);
   color: var(--surface);
+  box-shadow: 0 0 0 12px color-mix(in srgb, var(--bad) 22%, transparent);
 }
 
 .mic-big .mic-note {
@@ -1941,7 +2085,6 @@ details.more > :not(summary) {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--surface);
-  box-shadow: var(--shadow);
 }
 
 .chat-card-done {
@@ -1979,6 +2122,65 @@ details.more > :not(summary) {
   white-space: pre-wrap;
 }
 
+/* Meetings, reminders and things due: cards at the top right of every page. The padding is room for the cards'
+   shadows: a box that scrolls cuts off whatever reaches past it, which shows as a grey rectangle. */
+.alert-stack {
+  position: fixed;
+  top: calc(var(--appbar-h) + var(--safe-t));
+  right: max(0px, calc(var(--safe-r) - 12px));
+  z-index: 46;
+  display: grid;
+  gap: 10px;
+  width: min(364px, 100vw);
+  max-height: calc(100dvh - var(--appbar-h) - var(--tabbar-h) - 32px);
+  overflow-y: auto;
+  padding: 8px 12px 20px;
+  pointer-events: none;
+}
+
+.alert-card {
+  padding: 14px 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.16);
+  pointer-events: auto;
+}
+
+.alert-card-title {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.alert-card-title svg {
+  flex: none;
+  margin-top: 3px;
+  color: var(--brand);
+}
+
+.alert-card-body {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 14px;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.alert-card .btn-row {
+  margin-top: 10px;
+}
+
+@media (min-width: 900px) {
+  .alert-stack {
+    top: 52px; /* below the language picker */
+    right: 4px;
+    max-height: calc(100dvh - 60px);
+  }
+}
+
 /* "You have a new email", on every page but the chat */
 .mail-notice {
   position: fixed;
@@ -1992,7 +2194,7 @@ details.more > :not(summary) {
   border: 1px solid var(--line);
   border-radius: 14px;
   background: var(--surface);
-  box-shadow: 0 10px 30px rgb(0 0 0 / 0.14);
+  box-shadow: var(--lift);
 }
 
 .chat-lines .was {
@@ -2025,13 +2227,14 @@ details.more > :not(summary) {
   position: sticky;
   bottom: 12px;
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-end;
   gap: 8px;
   padding: 8px;
   border: 1px solid var(--line-strong);
   border-radius: 16px;
   background: var(--surface);
-  box-shadow: 0 6px 24px rgb(20 22 26 / 0.08);
+  box-shadow: 0 6px 24px rgb(14 74 84 / 0.1);
 }
 
 .chat-input:focus-within {
@@ -2058,7 +2261,7 @@ details.more > :not(summary) {
 
 /* The page scrolls to this marker; the margin keeps the newest words clear of the sticky input box. */
 .chat-end {
-  scroll-margin-bottom: 110px;
+  scroll-margin-bottom: 158px;
 }
 
 .prompts a {
@@ -2101,7 +2304,6 @@ details.more > :not(summary) {
   border: 1px solid var(--line);
   border-radius: 16px;
   background: var(--surface);
-  box-shadow: var(--shadow);
   white-space: nowrap;
   transition: border-color 0.15s, transform 0.15s;
 }
@@ -2147,12 +2349,22 @@ details.more > :not(summary) {
 /* Wide screens: the four numbers become tiles. */
 @media (min-width: 900px) {
   .glance {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-    gap: 14px;
+    gap: 0;
     margin: 24px 0 0;
     padding: 0;
-    overflow: visible;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface);
+    overflow: hidden;
+  }
+
+  .glance > li {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .glance > li + li {
+    border-left: 1px solid var(--line);
   }
 
   .stat {
@@ -2160,13 +2372,18 @@ details.more > :not(summary) {
     align-items: flex-start;
     gap: 2px;
     height: 100%;
-    padding: 16px 18px 15px;
-    border-radius: var(--radius);
+    padding: 18px 20px 17px;
+    border: 0;
+    border-radius: 0;
+    background: none;
   }
 
   .stat:hover {
-    border-color: var(--line-strong);
-    transform: translateY(-1px);
+    background: var(--surface-2);
+  }
+
+  .stat:focus-visible {
+    outline-offset: -3px;
   }
 
   .stat-icon {
@@ -2220,7 +2437,7 @@ details.more > :not(summary) {
 }
 
 .chat-end {
-  scroll-margin-bottom: calc(var(--tabbar-h) + var(--safe-b) + 120px);
+  scroll-margin-bottom: calc(var(--tabbar-h) + var(--safe-b) + 168px);
 }
 
 @media (min-width: 900px) {
@@ -2229,7 +2446,7 @@ details.more > :not(summary) {
   }
 
   .chat-end {
-    scroll-margin-bottom: 120px;
+    scroll-margin-bottom: 168px;
   }
 
   .chat-log {
@@ -2260,8 +2477,7 @@ details.more > :not(summary) {
     border: 1px solid var(--line);
     border-radius: var(--radius);
     background: var(--surface);
-    box-shadow: var(--shadow);
-  }
+    }
 }
 
 .rail-title {
@@ -2496,11 +2712,8 @@ details.more > :not(summary) {
 }
 
 .section-title {
-  font-size: 13px;
+  font-size: 20px;
   font-weight: 650;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--muted);
 }
 
 .section-head .link {
@@ -2711,8 +2924,6 @@ details.more > :not(summary) {
   color: var(--muted);
   font-size: 12.5px;
   font-weight: 650;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
 }
 
 .card > .stmt-head:first-of-type {
@@ -2814,8 +3025,6 @@ details.more > :not(summary) {
   color: var(--muted);
   font-size: 12.5px;
   font-weight: 650;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
 }
 
 .briefing section:first-child .briefing-head {

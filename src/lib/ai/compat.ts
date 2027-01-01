@@ -87,6 +87,19 @@ const parseArgs = (raw: unknown): Record<string, unknown> => {
   }
 };
 
+/**
+ * Gemini sometimes splits a time at its last colon and leaves the front part in the name, sending
+ * {"start_iso:2027-01-02T15:00": 0} for {"start_iso": "2027-01-02T15:00:00"}. The card then has no time and
+ * Confirm fails. No tool has a colon in a name, so such a pair is put back together.
+ */
+const mendSplitTimes = (args: Record<string, unknown>): Record<string, unknown> =>
+  Object.fromEntries(
+    Object.entries(args).map(([name, value]) => {
+      const split = /^(\w+):(\d{4}-\d{2}-\d{2}T\d{2}(?::\d{2}){0,2}(?:[+-]\d{2})?)$/.exec(name);
+      return split && /^\d{1,2}Z?$/.test(String(value)) ? [split[1], `${split[2]}:${String(value).padStart(2, "0")}`] : [name, value];
+    })
+  );
+
 const resultText = (block: Anthropic.ToolResultBlockParam): string => {
   const text = typeof block.content === "string" ? block.content : JSON.stringify(block.content ?? "");
   return block.is_error ? `Error: ${text}` : text;
@@ -205,7 +218,7 @@ function geminiReply(body: Json, memory: Memory): Reply {
   if (!message) throw new ProviderError(GENERIC, "gemini: no answer in the response");
   const calls: Block[] = (message.tool_calls ?? []).map((c: Json, i: number) => {
     c.id ||= `call_${Date.now()}_${i}`;
-    return { type: "tool_use", id: c.id, name: c.function?.name, input: parseArgs(c.function?.arguments) };
+    return { type: "tool_use", id: c.id, name: c.function?.name, input: mendSplitTimes(parseArgs(c.function?.arguments)) };
   });
   const text = typeof message.content === "string" ? message.content : "";
   const content: Block[] = [...(text ? [{ type: "text" as const, text }] : []), ...calls];

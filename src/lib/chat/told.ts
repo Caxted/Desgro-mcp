@@ -11,6 +11,8 @@ export type ToldCard = {
   summary?: string;
   state?: "open" | "working" | "done" | "declined" | "failed" | "missed";
   message?: string;
+  /** A Google Meet the card made: the assistant needs its link to pass it on. */
+  share?: { url: string };
   email?: boolean;
   replyTo?: string;
   lines?: { label: string; value: string }[];
@@ -30,7 +32,7 @@ function cardNote(c: ToldCard): string {
     : `"${c.title}"`;
   switch (c.state) {
     case "done":
-      return `The owner agreed to ${what}. ${c.message ?? "Done."}`;
+      return `The owner agreed to ${what}. ${c.message ?? "Done."}${c.share ? ` Google Meet link: ${c.share.url}` : ""}`;
     case "declined":
       return `Not done, and no longer waiting: ${what}`;
     case "failed":

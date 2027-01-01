@@ -65,7 +65,7 @@ export async function resolveSpreadsheetId(input?: string): Promise<string> {
     }
     return tracker;
   }
-  const id = /\/spreadsheets\/d\/([A-Za-z0-9_-]+)/.exec(raw)?.[1] ?? raw;
+  const id = /\/spreadsheets\/(?:u\/\d+\/)?d\/([A-Za-z0-9_-]+)/.exec(raw)?.[1] ?? raw;
   if (!SPREADSHEET_ID.test(id)) {
     throw new ProposalError("That doesn't look like a spreadsheet id. Pass the long id from the sheet's address, or the whole link.");
   }

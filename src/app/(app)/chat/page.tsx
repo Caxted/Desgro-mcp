@@ -1,4 +1,5 @@
 import { Icon, type IconName } from "@/components/icons";
+import { AlertsToggle } from "@/components/meeting-alerts";
 import { Card, LinkButton } from "@/components/ui";
 import { requireSession } from "@/lib/auth";
 import { chatConfigured } from "@/lib/chat/config";
@@ -16,8 +17,11 @@ const CAN_DO: { icon: IconName; title: string; text: string }[] = [
   { icon: "mail", title: "Your email", text: "What each new email says and whether it needs an answer. It tells you when new mail comes, writes your reply, and sends it only after you say yes." },
   { icon: "check", title: "PDF reports", text: "Ask for a PDF of your Excel file, your emails or your day. It comes with tables, totals and page numbers, ready to print or share." },
   { icon: "sheet", title: "Your Excel files", text: "Open a file and it explains every tab, adds things up and answers questions. It never changes the file." },
+  { icon: "sheet", title: "Your Google Sheets", text: "Ask which sheets you have, or ask about one by name. It finds the sheet, reads it and works out the figures." },
   { icon: "list", title: "Your tracker", text: "Add tasks and follow-ups, mark them done, change a due date." },
-  { icon: "video", title: "Your meetings", text: "What was decided in a recent Google Meet, and the action items." },
+  { icon: "video", title: "Your meetings", text: "Set up a Google Meet with its link, and hear what was decided in a recent one." },
+  { icon: "bell", title: "Reminders", text: "Say when, and it puts a reminder in your calendar that you are notified about." },
+  { icon: "send", title: "WhatsApp", text: "Press the button under an answer, a PDF or a Meet link to send it. You choose who gets it." },
 ];
 
 export default async function ChatPage({
@@ -42,6 +46,7 @@ export default async function ChatPage({
 
       <div className="chat-layout">
         <div className="chat-main">
+          <AlertsToggle offerOnly />
           {(await chatConfigured()) ? (
             <ChatPanel initialQuestion={prefill} voice={voice} allowed={allowed === "yes" || allowed === "no" ? allowed : undefined} />
           ) : (

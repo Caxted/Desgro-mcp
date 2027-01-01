@@ -12,6 +12,8 @@ import {
 } from "@/components/app-nav";
 import { Icon } from "@/components/icons";
 import { LanguageSwitcher, PageTranslator } from "@/components/language";
+import { ThemeToggle } from "@/components/theme";
+import { VoiceToggle } from "@/components/voice-choice";
 import { initials } from "@/lib/format";
 
 /**
@@ -47,6 +49,8 @@ export function AppFrame({ name, voice, children }: { name: string; voice: boole
               <p className="usercard-sub">Signed in with Google</p>
             </div>
           </div>
+          {voice && <VoiceToggle className="side-link side-out" />}
+          <ThemeToggle className="side-link side-out" />
           <form action="/api/auth/logout" method="post">
             <button className="side-link side-out" type="submit">
               <Icon name="logout" size={19} />
@@ -62,7 +66,7 @@ export function AppFrame({ name, voice, children }: { name: string; voice: boole
         </Suspense>
         <div className="appbar-end">
           {voice && <LanguageSwitcher />}
-          <UserMenu name={name} />
+          <UserMenu name={name} voice={voice} />
         </div>
       </header>
 

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/icons";
+import { getVoice } from "@/components/voice-choice";
 
 // A moment of silence. Playing it inside the click lets phones play the real sound that arrives a little later.
 export const SILENCE = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
@@ -18,8 +19,11 @@ export function claimSpeech(stop: () => void) {
 /** Silences whatever is being read (used before the microphone opens). */
 export const stopReading = () => stopCurrent?.();
 
-/** A button that reads some text aloud. `text` is asked when pressed, so it reads what is on screen then. */
-export default function ReadAloud({ text }: { text: () => string }) {
+/**
+ * A button that reads some text aloud. `text` is asked when pressed, so it reads what is on screen then.
+ * `latin`, asked then too, is for Manglish or Hinglish: which language words in English letters are in.
+ */
+export default function ReadAloud({ text, latin }: { text: () => string; latin?: () => string | undefined }) {
   const [state, setState] = useState<"idle" | "loading" | "playing">("idle");
   const [error, setError] = useState("");
   const player = useRef<HTMLAudioElement | null>(null);
@@ -50,7 +54,7 @@ export default function ReadAloud({ text }: { text: () => string }) {
       const res = await fetch("/api/speak", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: text() }),
+        body: JSON.stringify({ text: text(), voice: getVoice(), latin: latin?.() }),
       });
       const body = (await res.json().catch(() => ({}))) as { audio?: string[]; message?: string };
       if (player.current !== audio) return;
@@ -77,8 +81,8 @@ export default function ReadAloud({ text }: { text: () => string }) {
 
   return (
     <>
-      <button type="button" className="linkbtn small speak" onClick={state === "idle" ? () => void play() : stop}>
-        <Icon name="volume" size={15} />
+      <button type="button" className="btn btn-secondary speak" onClick={state === "idle" ? () => void play() : stop}>
+        <Icon name="volume" size={22} />
         <span>{state === "idle" ? "Read aloud" : state === "loading" ? "Getting the voice…" : "Stop reading"}</span>
       </button>
       {error && (
