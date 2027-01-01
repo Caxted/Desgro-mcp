@@ -12,7 +12,7 @@
 
 const G = "https://www.googleapis.com/auth";
 
-export type ScopeGroupId = "sheets" | "calendar" | "gmail" | "gmail_drafts" | "meet";
+export type ScopeGroupId = "sheets" | "sheet_list" | "calendar" | "gmail" | "gmail_drafts" | "meet";
 
 export type ScopeGroup = {
   id: ScopeGroupId;
@@ -35,6 +35,14 @@ export const SCOPE_GROUPS: ScopeGroup[] = [
     usedFor: "Read and edit your spreadsheets",
     scopes: [`${G}/spreadsheets`],
     alsoAccepted: [],
+  },
+  {
+    // Finding a sheet by its name. Only names and dates of files: what is inside is read with the permission above.
+    id: "sheet_list",
+    label: "List of your Google Sheets",
+    usedFor: "Find a sheet when you say its name. It sees file names and dates in Google Drive, and can't open or change other files",
+    scopes: [`${G}/drive.metadata.readonly`],
+    alsoAccepted: [`${G}/drive.readonly`, `${G}/drive`],
   },
   {
     id: "calendar",

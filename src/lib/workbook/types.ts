@@ -1,4 +1,4 @@
-/** An Excel file as the app holds it: plain values only. Safe to import in the browser. */
+/** An Excel file or Google Sheet as the app holds it: plain values only. Safe to import in the browser. */
 
 export type Cell = string | number | boolean | null;
 /** `rows[0]` is row 1 in Excel. Empty rows are kept (as []) so row numbers always match what the owner sees. */

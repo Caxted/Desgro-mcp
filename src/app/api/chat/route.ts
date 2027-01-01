@@ -3,6 +3,7 @@ import { PROVIDER_INFO } from "@/lib/ai/providers";
 import { sessionFromRequest, sessionSecret } from "@/lib/auth";
 import { openAssistant, type Assistant } from "@/lib/chat/config";
 import { cleanHistory } from "@/lib/chat/history";
+import { isReplyLanguage } from "@/lib/chat/reply-language";
 import { runChat, type ChatEvent } from "@/lib/chat/run";
 import { openToolbox } from "@/lib/chat/toolbox";
 import { plainAssistantError, errorForLog } from "@/lib/chat/errors";
@@ -10,6 +11,7 @@ import { cleanPdfs } from "@/lib/chat/attach";
 import { buildServer } from "@/lib/mcp-server";
 import type { MadeFile } from "@/lib/pdf/tool";
 import { isLanguage } from "@/lib/sarvam/languages";
+import { isVoice } from "@/lib/sarvam/voices";
 import { getProvider } from "@/lib/settings";
 import { cleanWorkbook } from "@/lib/workbook/types";
 
@@ -46,7 +48,7 @@ export async function POST(req: NextRequest) {
   }
   const { client, model } = assistant;
 
-  let body: { messages?: unknown; language?: unknown; workbook?: unknown; pdfs?: unknown } = {};
+  let body: { messages?: unknown; language?: unknown; reply?: unknown; voice?: unknown; workbook?: unknown; pdfs?: unknown } = {};
   try {
     body = (await req.json()) as typeof body;
   } catch {
@@ -80,7 +82,12 @@ export async function POST(req: NextRequest) {
           files,
           pdfs: cleanPdfs(body.pdfs),
           secret,
-          context: { language: isLanguage(body.language) ? body.language : undefined, fileName: workbook?.name },
+          context: {
+            language: isLanguage(body.language) ? body.language : undefined,
+            reply: isReplyLanguage(body.reply) ? body.reply : undefined,
+            voice: isVoice(body.voice) ? body.voice : undefined,
+            fileName: workbook?.name,
+          },
           emit: send,
           signal: req.signal,
         });

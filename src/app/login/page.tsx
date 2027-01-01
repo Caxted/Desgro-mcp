@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { BrandMark } from "@/components/brand-mark";
 import { Icon, type IconName } from "@/components/icons";
 import { Callout } from "@/components/ui";
 import { authConfigProblems, getSession } from "@/lib/auth";
@@ -47,8 +48,15 @@ export default async function LoginPage({
   return (
     <main className="auth-split">
       <section className="auth-brand">
+        {/* A moon and its reflection on the river: Nila means moonlight, and is Kerala's river. */}
+        <div className="auth-scene" aria-hidden="true">
+          <span className="auth-moon" />
+          <svg className="auth-river" viewBox="0 0 292 200">
+            <path d="M84 14h124M104 42h92M76 70h110M118 98h72M92 126h84M126 154h48M112 182h40" />
+          </svg>
+        </div>
         <div className="brand">
-          <span className="brand-dot" aria-hidden="true" />
+          <BrandMark />
           <span>
             DesGro <span className="brand-sub">Daily</span>
           </span>

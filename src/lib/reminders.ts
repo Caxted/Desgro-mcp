@@ -20,10 +20,17 @@ const MAX_EMAILS = 3;
 const DEFAULT_LIMIT = 12;
 /** With no end time on an event, treat it as "on now" for this long after it starts. */
 const UNKNOWN_END_MINUTES = 10;
+/** A calendar event named like this is a reminder the owner asked for ("Reminder: Call Ravi"), not a meeting. */
+export const REMINDER_TITLE = /^\s*reminder\s*[:\-–—]\s*/i;
+/** A reminder is announced from this long before its time (the checks are 5 minutes apart)... */
+const REMINDER_EARLY_MS = 2.5 * 60_000;
+/** ...and for this long after it, in case a check was missed. */
+const REMINDER_LATE_MS = 30 * 60_000;
 
 export type ReminderKind =
   | "meeting_soon"
   | "meeting_now"
+  | "reminder"
   | "task_overdue"
   | "followup_overdue"
   | "task_due_today"
@@ -48,7 +55,7 @@ export type Reminder = {
   href?: string;
   /** "Join" for a meeting link, otherwise "Open". Only present with `href`. */
   actionLabel?: string;
-  /** Worth a pop-up when nobody is looking at the dashboard. Only meetings that are about to start. */
+  /** Worth a pop-up when nobody is looking at the dashboard: a meeting about to start, or a reminder whose time has come. */
   notify: boolean;
 };
 
@@ -92,12 +99,13 @@ const dot = (...parts: (string | undefined | false)[]) => parts.filter(Boolean).
 const URGENCY_RANK: Record<Urgency, number> = { high: 0, medium: 1, low: 2 };
 const KIND_RANK: Record<ReminderKind, number> = {
   meeting_soon: 0,
-  meeting_now: 1,
-  task_overdue: 2,
-  followup_overdue: 3,
-  task_due_today: 4,
-  followup_due: 5,
-  email_waiting: 6,
+  reminder: 1,
+  meeting_now: 2,
+  task_overdue: 3,
+  followup_overdue: 4,
+  task_due_today: 5,
+  followup_due: 6,
+  email_waiting: 7,
 };
 
 // ---------- the rules ----------
@@ -116,6 +124,12 @@ function meetingReminders(events: EventLike[], now: Date, lead: number): Reminde
     const hasMeet = Boolean(e.meet_link);
     const base = { title, detail, ...(href ? { href, actionLabel: hasMeet ? "Join" : "Open" } : {}) };
     const id = `meeting:${e.id || title}:${e.start}`;
+
+    if (REMINDER_TITLE.test(e.title ?? "")) {
+      const reminder = timedReminder(e, start, t, lead);
+      if (reminder) out.push(reminder);
+      continue;
+    }
 
     if (start > t) {
       const minutes = Math.ceil((start - t) / 60000);
@@ -143,6 +157,26 @@ function meetingReminders(events: EventLike[], now: Date, lead: number): Reminde
     }
   }
   return out;
+}
+
+/** A reminder at its time: listed shortly before, and worth a pop-up when the time comes. */
+function timedReminder(e: EventLike, start: number, t: number, lead: number): Reminder | null {
+  const due = t >= start - REMINDER_EARLY_MS && t < start + REMINDER_LATE_MS;
+  const minutes = Math.ceil((start - t) / 60000);
+  if (!due && (start <= t || minutes > lead)) return null;
+  const title = clip(e.title.replace(REMINDER_TITLE, "")) || "Reminder";
+  const href = e.meet_link || e.link || undefined;
+  return {
+    id: `reminder:${e.id || title}:${e.start}`,
+    kind: "reminder",
+    urgency: due ? "high" : "medium",
+    headline: `Reminder: ${title}`,
+    label: due ? "Now" : `In ${minutes} min`,
+    title,
+    detail: dot("Reminder", startTime(e.start)),
+    ...(href ? { href, actionLabel: e.meet_link ? "Join" : "Open" } : {}),
+    notify: due,
+  };
 }
 
 function taskReminders(tasks: RowWithClient[], today: string): Reminder[] {

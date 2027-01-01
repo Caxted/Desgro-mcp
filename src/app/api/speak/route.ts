@@ -3,6 +3,7 @@ import { sessionFromRequest } from "@/lib/auth";
 import { SarvamError } from "@/lib/sarvam/http";
 import { isLanguage } from "@/lib/sarvam/languages";
 import { speak } from "@/lib/sarvam/speech";
+import { isVoice } from "@/lib/sarvam/voices";
 import { getServiceKey } from "@/lib/settings";
 
 export const runtime = "nodejs";
@@ -22,12 +23,14 @@ export async function POST(req: NextRequest) {
   const apiKey = await getServiceKey("sarvam").catch(() => null);
   if (!apiKey) return json({ error: "not_configured", message: "Read aloud needs a Sarvam key. Add it in Setup." }, 503);
 
-  const body = (await req.json().catch(() => null)) as { text?: unknown; language?: unknown } | null;
+  const body = (await req.json().catch(() => null)) as { text?: unknown; language?: unknown; voice?: unknown; latin?: unknown } | null;
   const text = typeof body?.text === "string" ? body.text.trim() : "";
   if (!text) return json({ error: "bad_request", message: "There's nothing to read." }, 400);
 
   try {
-    return json({ ok: true, audio: await speak(text, apiKey, fetch, isLanguage(body?.language) ? body.language : undefined) }, 200);
+    const hint = isLanguage(body?.language) ? body.language : undefined;
+    const latin = isLanguage(body?.latin) ? body.latin : undefined;
+    return json({ ok: true, audio: await speak(text, apiKey, fetch, hint, isVoice(body?.voice) ? body.voice : "male", latin) }, 200);
   } catch (e) {
     const message = e instanceof SarvamError ? e.message : "Couldn't read that aloud just now. Try again.";
     console.error("[speak]", message);

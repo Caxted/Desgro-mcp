@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { sessionFromRequest } from "@/lib/auth";
 import { SarvamError } from "@/lib/sarvam/http";
 import { MAX_AUDIO_BYTES, audioType, listen } from "@/lib/sarvam/listen";
+import { clientNames } from "@/lib/sarvam/names";
 import { getServiceKey } from "@/lib/settings";
 
 export const runtime = "nodejs";
@@ -28,7 +29,7 @@ export async function POST(req: NextRequest) {
   if (audio.byteLength > MAX_AUDIO_BYTES) return tooLong();
 
   try {
-    return json({ ok: true, text: await listen(audio, type, apiKey) }, 200);
+    return json({ ok: true, text: await listen(audio, type, apiKey, fetch, await clientNames()) }, 200);
   } catch (e) {
     const known = e instanceof SarvamError ? e : null;
     const unclear = known?.status === 400 || known?.status === 422;

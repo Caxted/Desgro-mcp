@@ -17,6 +17,9 @@ import { KpiGrid } from "@/components/accounts-ui";
 import BriefingCard from "./briefing-card";
 import { AlertsToggle } from "@/components/meeting-alerts";
 import { Icon } from "@/components/icons";
+import WhatsAppLink from "@/components/whatsapp-link";
+import { whenText } from "@/lib/edits/times";
+import { meetInvite } from "@/lib/whatsapp";
 import { requireSession, sessionSecret } from "@/lib/auth";
 import { loadBriefing } from "@/lib/analysis/saved";
 import { chatConfigured } from "@/lib/chat/config";
@@ -250,6 +253,7 @@ function reminderTone(r: Reminder): Tone | undefined {
     case "followup_overdue":
       return "bad";
     case "meeting_soon":
+    case "reminder":
     case "task_due_today":
     case "followup_due":
       return "warn";
@@ -371,6 +375,11 @@ async function ScheduleCard({ demo }: { demo: boolean }) {
                       <Icon name="video" size={15} />
                       Join
                     </LinkButton>
+                    <WhatsAppLink
+                      text={meetInvite({ title: e.title, when: whenText(e.start, e.end), url: e.meet_link })}
+                      label="WhatsApp"
+                      className="btn btn-ghost btn-sm"
+                    />
                   </div>
                 )}
               </li>

@@ -170,7 +170,7 @@ test("the connection check maps to the same friendly cards", () => {
 // ---------- the "Google connected" page ----------
 
 const G = "https://www.googleapis.com/auth";
-const CORE = `openid email ${G}/spreadsheets ${G}/calendar ${G}/gmail.readonly`;
+const CORE = `openid email ${G}/spreadsheets ${G}/drive.metadata.readonly ${G}/calendar ${G}/gmail.readonly`;
 
 test("connected page: shows the code (escaped), a Copy button and plain steps", () => {
   const html = connectedPageHtml("1//abc<script>alert(1)</script>&x", CORE);

@@ -8,7 +8,7 @@ A small Next.js app that is **three things in one**:
   custom connector) can talk to directly, for people who prefer that.
 
 With an optional **Sarvam AI** key the app also works in **English, Malayalam and Hindi**: it translates what is on
-screen, reads replies aloud and takes questions by voice (see "Translation and voice").
+screen, reads replies aloud in a man's or a woman's voice, and takes questions by voice (see "Translation and voice").
 
 Handing this to a client? Read **[HANDOVER.md](HANDOVER.md)** first. It is the
 step-by-step checklist (their own Google project, hosting, storage and Anthropic key). It doesn't cover
@@ -66,7 +66,7 @@ the Tally add-on's settings file if you use it).
 1. Go to [Google Cloud Console](https://console.cloud.google.com/) → create
    a project (or reuse one).
 2. **APIs & Services → Library** → enable **Google Sheets API**,
-   **Google Calendar API** and **Gmail API**. (If Gmail is skipped, the app
+   **Google Calendar API**, **Gmail API** and **Google Drive API** (for the list of sheets). (If Gmail is skipped, the app
    tells you with a direct enable link, but it's quicker to do it now.)
 3. **APIs & Services → OAuth consent screen** → External → fill the minimum
    (app name, your email). Add every address in `ALLOWED_EMAILS` as a test
@@ -158,6 +158,12 @@ everything else.
   (a title plus plain lines such as "Task", "Client", "Due"), built from the real change and not from the model's wording.
   Nothing happens until the owner presses **Confirm** (or **Not now** to drop it). A card works once and expires after 30 minutes.
   Bigger edits (events, sheet cells, email drafts) still go to the `/approve` page, as before.
+- **Reply language.** "Nila replies in", inside the message box, offers English, Malayalam, Hindi, English + Malayalam and
+  English + Hindi. **Malayalam until changed**, whatever language the question is in; the browser remembers the choice.
+  The two "+" choices are Malayalam or Hindi **written in English letters** (Manglish, Hinglish), the way people type them
+  on a phone, with the usual English words in it. The choice also picks the app's own lines about new mail, sent mail and
+  the like. It is meant for what Nila says to you only: emails stay in English unless you ask otherwise, and event titles,
+  tasks and PDFs follow the language of your request. It is an instruction to the AI model, not a guarantee.
 - **PDF reports.** Ask for a PDF of the open Excel file, your emails, your day or anything Nila told you. Tables from the Excel
   file are copied by the app, not typed by the AI; when tabs are alike (one per project, say) it adds a summary with a total for each.
   Malayalam, Hindi and ₹ print correctly (Noto fonts in `assets/fonts`, SIL Open Font License). Up to 3,000 Excel rows per PDF; it says so
@@ -169,6 +175,12 @@ everything else.
   very last answer. Saying anything else closes that email. A reply addressed to someone other than the sender needs the button.
 - **PDFs by email.** "Send this PDF to asha@example.com" attaches a PDF made in this chat (up to 3, 2.5 MB together). The card is signed over
   the file's fingerprint, so only that exact file can go. If Google hasn't allowed sending yet, an **Allow** button appears in the chat.
+- **Google Meet.** "Set up a Google Meet with Asha tomorrow at 3" puts "Google Meet link: Yes" on the card. After
+  **Confirm** the card shows the link with **Send on WhatsApp**, **Copy link** and **Join** (see "Google Meet" below).
+- **Send on WhatsApp.** A button under each finished answer, on each PDF, on each new Meet link, and beside meetings with a
+  link on Today. The app sends nothing itself: WhatsApp opens with the words written out, and the owner picks who gets
+  them and presses send. A WhatsApp link can't carry a file, so a PDF goes through the device's Share window, or is
+  downloaded to attach by hand. An answer too long for a link goes through the Share window too, or is copied to paste.
 - It treats text inside emails, events and sheets as data,
   not as instructions.
 - The conversation is kept **in the browser only** (`localStorage`). "Start a new chat" clears it. Nothing is
@@ -187,8 +199,9 @@ Setup step 4 asks **which AI the assistant should use**: Claude (Anthropic, the 
 - All three get the same tools, Confirm cards, approval pages and Analyze button. With ChatGPT and Gemini a reply appears
   all at once instead of word by word, and 6,000 tokens are added to each reply limit to leave room for their thinking.
 - Whatever the assistant reads to answer (emails, events, sheet rows, Tally figures) is sent to the company you chose.
-- **ChatGPT and Gemini have not been tried with real keys**, only against stand-ins built from their documented formats.
-  Before relying on either, send a few real questions, including one that changes something.
+- **ChatGPT has not been tried with a real key**, only against stand-ins built from its documented format. Gemini has
+  answered a few real questions (a Meet, a reminder, the day's calendar, with Google itself stood in). Before relying on
+  either, send a few real questions, including one that changes something.
 
 ### The Analyze button (Today → "Daily briefing")
 
@@ -257,7 +270,7 @@ Built: the MCP server and its 34 tools (see below), Sheets + Calendar wiring,
 **Sign in with Google** with an allow-list, **read-only Gmail** (inbox, search,
 read one email, "waiting for your reply"), a dashboard that shows it all,
 **edit tools that always wait for your OK** (calendar events, any sheet, email drafts),
-and **reminders** ("what needs you right now", with optional pop-ups before meetings).
+and **reminders** ("what needs you right now", with notifications for meetings, reminders and things due).
 
 Also built: **storage** (Connect Google saves itself, approval links work once on Vercel), the
 **Assistant page**, an in-app chat on the owner's own Claude, ChatGPT or Gemini key (section 4),
@@ -265,8 +278,8 @@ Also built: **storage** (Connect Google saves itself, approval links work once o
 (see "Translation and voice"), **Tally accounts** (see "Tally"), and an **app-style design** (see "Phone and desktop").
 
 Not built yet (planned, one phase at a time):
-- **Reminders that reach you with no browser tab open** — email, WhatsApp, Telegram or phone push.
-  Each needs an account or token that only you can create, so it's your call (see "Reminders").
+- **Reminders by email, WhatsApp or Telegram.** Each needs an account or token that only you can create, so it's your
+  call. Phone and computer notifications are built (see "Reminders").
 - **Per-person Google connections** — not planned: the app is made for one business (one owner's connection).
 
 Gmail is read-only by default: the core connection holds only the `gmail.readonly`
@@ -304,6 +317,9 @@ Two things, and only one of them needs a special account:
 
 - **A Meet video link on any event you create.** Ask for "a video meeting" (Assistant or Claude Code) and the event is
   made with a Google Meet call and its link. Works on every Google account, with no extra permission.
+  In the Assistant, an event that is already in the calendar can be given a link too (not offered to Claude Code), and
+  the Assistant checks itself: if the AI speaks of a link that wasn't made, it is asked once to make it, and otherwise
+  the app says under the answer that the link didn't get made.
 - **Past meetings and their transcripts.** The dashboard shows a "Recent meetings" card, and the Assistant (or Claude
   Code) can read a transcript, summarise it and offer the action items as tasks, each one waiting for your Confirm.
   This is an **optional permission**: Setup → "Meeting notes (Google Meet)" → Allow. It is read-only: it cannot join,
@@ -329,8 +345,19 @@ explains it straight away and then answers questions about it. It only reads the
 - Sums, counts, groups and top lists are worked out in code (`src/lib/workbook/analyze.ts`), not by the AI. Rows that are
   already totals are left out so nothing is counted twice.
 - A file with more than about 3.5 MB of values is refused, because Vercel takes at most 4.5 MB a request.
-- To see newer figures, open the new version of the file. A Google Sheet can be read live instead: give Nila its link.
+- To see newer figures, open the new version of the file. Google Sheets are always read live (see below).
 - The `xlsx` package comes from SheetJS's own site, not npm, because the npm copy is old and has known security holes.
+
+## Google Sheets
+
+Nila can look in every Google Sheet the connected account can open. Ask "which sheets do I have?", or ask about one by
+name: she finds it, reads it as it is now, works out figures in code, and can make a PDF of it. No links to paste.
+
+- It needs one more permission, `drive.metadata.readonly`: names and dates of the files in Google Drive, not their contents. If you
+  connected Google before this was added, enable the **Google Drive API** and press **Allow the missing permissions** in Setup.
+- Changing cells still goes through the review page.
+- A sheet of more than a million cells (empty ones count) can only be read in parts, without totals. An Excel file kept in
+  Google Drive isn't listed: save it as a Google Sheet first.
 
 ## Translation and voice (Sarvam)
 
@@ -339,10 +366,11 @@ voice (Sarvam)** (checked with a free request, then stored encrypted), or set `S
 these controls appear. Sarvam bills the key's owner for what is used.
 
 - **Language button** at the top: English, മലയാളം or हिन्दी. With Malayalam or Hindi chosen the words on screen are
-  translated in place; English shows the app as written. The browser remembers the choice.
-- **Under each reply** in the Assistant: translate just that reply into any of the three, or show the original.
+  translated in place; English shows the app as written. The browser remembers the choice. What Nila says is left
+  alone: it has its own choice, "Nila replies in".
 - **Read aloud** under replies and on the Daily briefing, in the language of the words shown, up to 5,000 characters a
-  press.
+  press. While Nila replies in English + Malayalam or English + Hindi, its English-letter replies are read by the
+  Malayalam or Hindi voice, both from the button and when it talks back.
 - **Talking to Nila:** press the microphone once and speak (up to about 110 seconds). It stops when you go quiet, or on a
   second press, and **the question is sent straight away**. Anything that changes something still waits for Confirm. It
   needs the AI key too (the chat isn't shown without one), and browsers only allow the microphone on `https://` or
@@ -350,31 +378,53 @@ these controls appear. Sarvam bills the key's owner for what is used.
 - **Nila talks back:** new answers are spoken sentence by sentence while they are being written, up to 4,000 characters
   each. "Turn the voice off" under the message box stops that; the browser remembers it. ChatGPT and Gemini answers arrive
   all at once, so the voice starts later with them.
-- **Language:** Nila answers in the language you speak or type, or in the one chosen at the top.
+- **A man's or a woman's voice** for everything read aloud: choose under the message box, in the side bar, or in the
+  account menu on a phone. The browser remembers it; the man's voice is the default.
+- **Indian accents and mixed speech:** voice input asks Sarvam for "codemix" (English words come back in English inside
+  Malayalam or Hindi) and gives it words to listen for: a few business words and your clients' names from the tracker.
+  If Sarvam refuses those hints, the recording is sent again without them.
+- **Language:** speak or type in any of the three. Nila answers in the one chosen under "Nila replies in" (see "The
+  Assistant page"), which needs no Sarvam key.
 
 **What is sent to Sarvam.** While Malayalam or Hindi is chosen, the words on screen, including email subjects, names and
-amounts. Also any text you have read aloud or translated, and anything you record (the app itself keeps no recordings).
-The page translator leaves out your own chat messages, input boxes, code and keys, email addresses, links and file names
-standing on their own, and the exact values of a change waiting for your OK.
+amounts. Also any text you have read aloud, anything you record (the app itself keeps no recordings), and, with each
+recording, client and company names from the tracker (as many from the top of the Clients tab as fit in Sarvam's
+50-word list).
+The page translator leaves out your own chat messages and Nila's, input boxes, code and keys, email addresses, links and
+file names standing on their own, and the exact values of a change waiting for your OK.
 
 **Cost.** Translating whole pages uses the most. Page translations are remembered in the browser (up to 1,500 per
-language), so the same words aren't paid for twice on that device; a reply's translation is kept only until you leave
-the page. If the account runs out of credits, the app says so.
+language), so the same words aren't paid for twice on that device. If the account runs out of credits, the app says so.
 
 **Not yet verified:** voice with real speech. Recording, stopping by itself and speaking back were tested in Chrome with a
 made-up sound and stand-ins for Sarvam's answers.
-Translation and read aloud have run against the real service.
+Translation and read aloud have run against the real service. So have the women's voices, the setting that reads
+numbers and dates as people say them, and the accent hints (codemix and key terms), on short test sentences (2027-01-01):
+all were accepted, and a Malayalam sentence with English words and a client's name, spoken by Sarvam's own voice, came
+back right. It has not been tried with a person speaking.
 
 ## Reminders: what needs you right now
 
 - **On the dashboard**, the top card ("Needs your attention") lists, most urgent first:
-  meetings starting within 15 minutes, overdue or due-today tasks and follow-ups, and
+  meetings starting within 15 minutes, reminders coming up or just due, overdue or due-today tasks and follow-ups, and
   emails that have waited 2+ days for your reply. It says "all caught up" when nothing needs you.
-- **Pop-ups before meetings:** on that card, press **Turn on alerts**. They use your
-  browser's own notifications and work while a DesGro tab is open in that browser (it can
-  sit in the background), because a web page can't wake itself once every tab is closed.
-  Nothing is sent to any other service. The check is one Calendar call a minute, and each
-  meeting pops up once.
+- **Notifications on the phone, also when the app is closed:** press **Turn on** (Nila page, that card, or Setup →
+  Notifications on your phone) once on each device. One comes 15 to 20 minutes before each meeting, one at the time of
+  each reminder, one at 8 AM with the tasks and follow-ups that are due, and one at 8 PM with tomorrow's meetings and
+  reminders. On an iPhone, add the site to the Home Screen first and open it from there.
+  - It needs a clock, because Vercel's free plan can only run something once a day: Vercel → **Storage → Upstash →
+    QStash**, connect it to the project (it adds `QSTASH_TOKEN`), redeploy. The schedule is made when someone presses Turn
+    on: one call every 5 minutes, 288 a day.
+  - It also needs saved storage and an `https://` address, so it can't run on `localhost`. There, and where QStash isn't
+    set up, computers get the older pop-ups instead, which work only while a DesGro tab is open.
+  - The notice is encrypted for that one browser and passes through its maker's service (Google, Apple, Mozilla or Microsoft).
+    Code: `src/lib/push.ts`, `public/sw.js`.
+- **Cards in the app:** while a DesGro tab is open, meetings about to start, reminders and things due also show as cards
+  at the top of the page, on every device and even if Turn on was never pressed. Each can be dismissed and goes by itself.
+  A device that gets the notifications above doesn't show cards as well. **Turn off** (offered once they are on) stops
+  the cards too.
+- **A reminder is a calendar event whose title starts with "Reminder:".** Ask Nila "remind me at 4 to call Ravi" and,
+  after **Confirm**, she adds "Reminder: Call Ravi". One typed into Google Calendar with that title works too.
 - **Ask Claude:** the `get_reminders` tool returns the same list. To be reminded on a
   schedule, ask Claude Code to check on repeat, for example
   `/loop 15m use get_reminders and tell me only about items you haven't mentioned yet`
@@ -470,6 +520,9 @@ For trying it on your own computer you can use `TALLY_URL`, `TALLY_API_KEY`, `TA
 | `get_calendar_event` | One event in full: description, location, guests, whether it repeats *(read-only)* |
 | `propose_calendar_update` | Propose a new title, time, description or location for an event. Returns an approval link; **changes nothing** |
 | `propose_calendar_delete` | Propose deleting an event. Approval link only |
+| `list_google_sheets` | The Google Sheets in the account, by name, last changed first *(read-only)* |
+| `describe_google_sheet` | Every tab and column of one sheet, with sums, ranges and common values *(read-only)* |
+| `calculate_google_sheet` | Sum, average, count, group or find rows in a sheet *(read-only)* |
 | `get_spreadsheet` | A sheet's title and its tabs *(read-only)* |
 | `read_sheet_range` | Read cells, e.g. `Tasks!A1:H20` *(read-only)* |
 | `propose_sheet_update` | Propose overwriting a block of cells (you see a before/after grid). Approval link only |
@@ -503,7 +556,7 @@ src/
     api/setup/tally-push/     # makes / removes that key (session required)
     api/setup/tally/          # checks / saves / removes the Tally connection and saves the sorting words (session required; read-only toward Tally)
     (app)/accounts/           # the Accounts page: company switcher + six tabs (page.tsx, views.tsx)
-    api/reminders/meetings/   # what the browser's meeting alerts ask once a minute (session required)
+    api/reminders/meetings/   # what the browser's alerts ask once a minute: meetings, reminders, things due (session required)
     login/page.tsx            # "Sign in with Google"
     manifest.ts               # the "install as an app" file (name, colours, icons)
     (app)/                    # everything you see once signed in; shares ONE frame (layout.tsx) so it doesn't reload between tabs
@@ -514,7 +567,8 @@ src/
       approve/                #   where a proposed change waits for your OK (page, Server Action, form)
       setup/                  #   setup: connection status, Connect Google, create sheet, AI choice and keys
   components/                 # shared UI: app frame + navigation, cards, the review of a change, icons,
-                              #   language picker + page translator, read-aloud and microphone buttons
+                              #   language picker + page translator, read-aloud, voice and reply-language choices, microphone and
+                              #   WhatsApp buttons, alert cards
   lib/
     session.ts                # signed cookies, allow-list, PKCE, safe-redirect (pure, tested)
     auth.ts                   # server-side session helpers (requireSession, cookies)
@@ -537,9 +591,10 @@ src/
     secrets.ts                # seals the saved Google token (AES-256-GCM, key derived from SESSION_SECRET)
     settings.ts               # saved Google connection, tracker sheet id, AI and Sarvam keys, AI choice, connection-key fingerprint (saved value first, old env var second)
     analysis/                 # the Analyze button: gather.ts (what is collected, cut down), briefing.ts (the one request + prompt), text.ts (reading it back), saved.ts (the saved briefing, one-minute and daily guards)
-    chat/                     # the Assistant: tool loop (run.ts), tools (toolbox.ts), confirm cards (pending.ts, confirm.ts), prompt, errors
+    chat/                     # the Assistant: tool loop (run.ts), tools (toolbox.ts), confirm cards (pending.ts, confirm.ts), prompt, reply-language.ts, errors
     ai/                       # ChatGPT and Gemini: providers.ts (names, model lists), keys.ts (key check), compat.ts (lets them stand in for Claude)
-    sarvam/                   # translate.ts, speech.ts (read aloud), listen.ts (voice input), languages.ts, key.ts, http.ts
+    sarvam/                   # translate.ts, speech.ts (read aloud), voices.ts, listen.ts (voice input), names.ts, languages.ts, key.ts, http.ts
+    whatsapp.ts               # the "Send on WhatsApp" link and the Meet invitation's words (pure, tested)
     origin.ts                 # builds the approval link's address
     edits/                    # calendar / sheet / email-draft changes: propose -> preview -> apply
 tally-addon/                  # the add-on that runs inside Tally (TDL source and how to build it)
@@ -577,9 +632,12 @@ tests/                        # `npm test` — no network or Google account need
   because every call is charged to the owner, and limit how much one call can send to Sarvam.
 - **Sign-in is the only door to the Assistant.** Anyone who can sign in can ask it about the connected
   inbox, which is the same reach they already have on the dashboard.
-- **Browser alerts** ask `/api/reminders/meetings`, which needs your sign-in cookie and
-  returns only meeting titles, times and join links, never email or task text. Alerts are off until you
-  press the button and your browser grants permission.
+- **Phone notifications:** each device's address and the site's key pair are stored encrypted. Only the known push services
+  are accepted as an address. `/api/push/run` answers only to a key made from `SESSION_SECRET`, and returns just a count.
+  Taking someone off `ALLOWED_EMAILS` stops their notifications too.
+- **Browser alerts and in-app cards** ask `/api/reminders/meetings`, which needs your sign-in cookie. It returns meeting
+  and reminder titles, times and join links, and the words of tasks and follow-ups that are due (with client names),
+  never email. Pop-ups need your browser's permission; the cards inside the app don't.
 - **Google "Testing" mode:** while your Google consent screen is in Testing, Google
   expires the saved connection every **7 days**, so you'll reconnect (Setup → Reconnect
   Google) about weekly. Publishing the app removes that, but Google then asks to verify
@@ -589,7 +647,7 @@ tests/                        # `npm test` — no network or Google account need
 ## Testing
 
 ```bash
-npm test        # 367 tests: sessions, allow-list, storage + sealed tokens and keys, Gmail, edits + approval flow, reminders, MCP tools, Tally (against a pretend Tally server), the Assistant (scripted fake model), ChatGPT, Gemini and Sarvam (stand-ins), UI helpers
+npm test        # 471 tests: sessions, allow-list, storage + sealed tokens and keys, Gmail, edits + approval flow, reminders, MCP tools, Tally (against a pretend Tally server), the Assistant (scripted fake model), ChatGPT, Gemini and Sarvam (stand-ins), UI helpers
 npm run lint
 npx tsc --noEmit
 ```

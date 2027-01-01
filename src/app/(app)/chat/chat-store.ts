@@ -7,9 +7,12 @@
  */
 
 import { getLanguage } from "@/components/language";
+import { getReplyLanguage } from "@/components/reply-language";
+import { getVoice } from "@/components/voice-choice";
+import { replyScript } from "@/lib/chat/reply-language";
 import { toldHistory } from "@/lib/chat/told";
 import { isSendIt, newMailLine, sentLine } from "@/lib/chat/voice-mail";
-import { scriptLanguage, type Language } from "@/lib/sarvam/languages";
+import type { MeetShare } from "@/lib/whatsapp";
 import { getWorkbook } from "./file-store";
 import { forgetPdfs, keepPdf, listPdfs, pdfAsBase64 } from "./pdf-store";
 
@@ -43,6 +46,8 @@ export type Card =
       attached?: string[];
       state: "open" | "working" | "done" | "declined" | "failed";
       message?: string;
+      /** The Google Meet that pressing Confirm made. */
+      share?: MeetShare;
     };
 
 export type UiMessage = { id: string; role: "user" | "assistant"; text: string; cards: Card[]; error?: string; stopped?: boolean; from?: "app"; mailIds?: string[] };
@@ -217,7 +222,7 @@ export async function send(question: string): Promise<void> {
   for (const c of state.messages.flatMap((m) => m.cards)) if (c.kind === "pending" && c.email) declineCard(c.id);
 
   const user: UiMessage = { id: uid(), role: "user", text, cards: [] };
-  const body = { messages: toldHistory([...state.messages, user]), language: getLanguage(), workbook: getWorkbook() };
+  const body = { messages: toldHistory([...state.messages, user]), language: getLanguage(), reply: getReplyLanguage(), voice: getVoice(), workbook: getWorkbook() };
   chatActivity();
   set({ messages: [...state.messages, user, { id: uid(), role: "assistant", text: "", cards: [] }], busy: true, status: "Thinking…" });
 
@@ -299,9 +304,10 @@ export async function confirmCard(cardId: string): Promise<void> {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ token: card.token, ...(pdfs.length ? { pdfs } : {}) }),
     });
-    const body = (await res.json().catch(() => ({}))) as { ok?: boolean; message?: unknown };
+    const body = (await res.json().catch(() => ({}))) as { ok?: boolean; message?: unknown; share?: MeetShare };
     const message = typeof body.message === "string" ? body.message : res.ok ? "Done." : "That didn't go through.";
-    patchCard(cardId, (c) => ({ ...c, state: res.ok && body.ok ? "done" : "failed", message }));
+    const share = typeof body.share?.url === "string" && body.share.url.startsWith("https://") ? body.share : undefined;
+    patchCard(cardId, (c) => ({ ...c, state: res.ok && body.ok ? "done" : "failed", message, ...(share ? { share } : {}) }));
   } catch {
     patchCard(cardId, (c) => ({ ...c, state: "failed", message: "Couldn't reach the app. Check your connection and try again." }));
   }
@@ -312,13 +318,6 @@ export function declineCard(cardId: string) {
 }
 
 // ---------- email: "send it", and new mail arriving ----------
-
-/** The language being spoken: the one chosen for the app, or else the one Nila last answered in. */
-function talkLanguage(): Language {
-  const chosen = getLanguage();
-  if (chosen !== "en-IN") return chosen;
-  return scriptLanguage(state.messages.findLast((m) => m.role === "assistant" && m.text)?.text ?? "");
-}
 
 /**
  * The email that "send it" would send: only one that is waiting in the very last message, so a "yes" to some later
@@ -334,7 +333,7 @@ export function emailToSend(said: string): string | null {
 /** Sends the email on a card, then says so in the conversation. `said` is what the owner said, if they didn't press. */
 export async function confirmEmail(cardId: string, said?: string): Promise<void> {
   if (state.busy) return;
-  const language = talkLanguage();
+  const language = replyScript(getReplyLanguage());
   const added: UiMessage[] = [{ id: uid(), role: "assistant", text: "", cards: [], from: "app" }];
   if (said) added.unshift({ id: uid(), role: "user", text: said, cards: [] });
   set({ messages: [...state.messages, ...added], busy: true, status: "Sending…" });
@@ -368,7 +367,7 @@ export function announceMail(mail: { id: string; from: string }[]): boolean {
   const message: UiMessage = {
     id: uid(),
     role: "assistant",
-    text: newMailLine(mail.map((m) => m.from), talkLanguage()),
+    text: newMailLine(mail.map((m) => m.from), replyScript(getReplyLanguage())),
     cards: [],
     from: "app",
     mailIds: mail.map((m) => m.id),

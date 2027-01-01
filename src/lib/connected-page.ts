@@ -8,18 +8,17 @@ import { escapeHtml } from "@/lib/session";
 import { groupStatus, missingCore } from "@/lib/scopes";
 
 const CSS = `
-:root{color-scheme:light dark;--bg:#f6f5f2;--surface:#fff;--surface-2:#f1f0ec;--line:#e6e4de;--text:#16181c;--muted:#666b73;--brand:#e8001d;--ink:#0b0b0c;--ink-text:#fff;--ok:#16703f;--ok-bg:#e5f4ea;--warn:#8f5200;--warn-bg:#fdf0d5;--bad:#b3261e}
-@media (prefers-color-scheme:dark){:root{--bg:#0b0b0c;--surface:#141416;--surface-2:#1c1c1f;--line:#26262a;--text:#f2f2f4;--muted:#9b9ba4;--brand:#ff4258;--ink:#f4f4f6;--ink-text:#0b0b0c;--ok:#62d08f;--ok-bg:#10281a;--warn:#f0bd5c;--warn-bg:#2a2010;--bad:#ff8f86}}
+:root{color-scheme:light;--bg:#eef3f3;--surface:#fff;--surface-2:#e3ebeb;--line:#d5e0e0;--text:#10282e;--muted:#52696e;--brand:#0b5c66;--ink:#0e4a54;--ink-text:#fff;--ok:#16703f;--ok-bg:#e1f3e8;--warn:#8a5200;--warn-bg:#fcf0d2;--bad:#b3261e}
 *{box-sizing:border-box;margin:0;padding:0}
 body{background:var(--bg);color:var(--text);font:15px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;padding:28px 16px 56px;-webkit-font-smoothing:antialiased}
 .wrap{max-width:640px;margin:0 auto}
 .brand{display:flex;align-items:center;gap:10px;font-size:17px;font-weight:700;letter-spacing:-.02em;margin-bottom:18px}
 .brand span.sub{font-weight:500;color:var(--muted)}
-.dot{width:12px;height:12px;border-radius:50%;background:var(--brand);box-shadow:0 0 0 4px color-mix(in srgb,var(--brand) 18%,transparent)}
+.dot{width:24px;height:24px;border-radius:50%;background:var(--ink);box-shadow:inset -6px 4px 0 -1px #f6d365}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:26px}
 h1{display:flex;align-items:center;gap:12px;font-size:26px;letter-spacing:-.02em;line-height:1.2}
 .tick{flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--ok-bg);color:var(--ok);font-size:18px}
-h2{margin-top:26px;font-size:13px;font-weight:650;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+h2{margin-top:26px;font-size:16px;font-weight:650;color:var(--text)}
 p{margin-top:10px;color:var(--muted)}
 code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.92em;background:var(--surface-2);padding:1px 6px;border-radius:6px;color:var(--text)}
 .perms{list-style:none;margin-top:18px}

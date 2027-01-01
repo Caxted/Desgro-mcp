@@ -30,7 +30,9 @@ export async function POST(req: NextRequest) {
   const toolbox = await openToolbox(buildServer({ chat: true, attached }));
   try {
     const result = await confirmCall(token, { secret: sessionSecret(), toolbox, attached });
-    return result.ok ? json({ ok: true, message: result.message }, 200) : json({ ok: false, message: result.message }, result.status);
+    return result.ok
+      ? json({ ok: true, message: result.message, ...(result.share ? { share: result.share } : {}) }, 200)
+      : json({ ok: false, message: result.message }, result.status);
   } finally {
     await toolbox.close();
   }

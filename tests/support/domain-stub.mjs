@@ -9,6 +9,7 @@ export async function listFollowupsDue() {
   return [{ id: "f1", client_name: "Acme", note: "Send quote", due_date: "2026-12-14" }];
 }
 export async function listTasks() {
+  if (globalThis.__trackerDown) throw new Error("The tracker sheet isn't set up");
   return [{ id: "t1", title: "Ship phase 1", status: "todo", priority: "high", due_date: "", client_name: "" }];
 }
 export async function listClients() {

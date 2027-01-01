@@ -109,7 +109,7 @@ export default function BriefingCard({
       {!working && (
         <div className="briefing-foot">
           {voice && briefing && !demo && (
-            <div className="msg-langs">
+            <div className="speak-row">
               <ReadAloud text={() => written.current?.innerText ?? briefing.text} />
             </div>
           )}

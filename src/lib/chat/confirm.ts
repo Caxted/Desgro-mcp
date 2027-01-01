@@ -1,10 +1,24 @@
 import { refPrint } from "@/lib/chat/attach";
 import { claimCall, doneMessage, readCallToken } from "@/lib/chat/pending";
 import type { Toolbox } from "@/lib/chat/toolbox";
+import { whenText } from "@/lib/edits/times";
+import type { MeetShare } from "@/lib/whatsapp";
 
 export type Confirmed =
-  | { ok: true; message: string }
+  | { ok: true; message: string; /** The Google Meet that was made, to show and pass on. */ share?: MeetShare }
   | { ok: false; status: number; message: string };
+
+/** The Meet link in what a calendar tool returned, if there is one. */
+function meetFrom(output: string): MeetShare | undefined {
+  try {
+    const event = JSON.parse(output) as { meet_link?: unknown; title?: unknown; start?: unknown; end?: unknown };
+    if (typeof event.meet_link !== "string" || !event.meet_link.startsWith("https://")) return undefined;
+    const text = (v: unknown) => (typeof v === "string" ? v : "");
+    return { url: event.meet_link, title: text(event.title), when: whenText(text(event.start), text(event.end)) };
+  } catch {
+    return undefined;
+  }
+}
 
 const EXPIRED: Confirmed = {
   ok: false,
@@ -54,5 +68,13 @@ export async function confirmCall(
       message: `That didn't go through.${reason} Have a look ${where}.`,
     };
   }
-  return { ok: true, message: doneMessage(call.tool, call.args) };
+  const message = doneMessage(call.tool, call.args);
+  const adding = call.tool === "add_meet_link";
+  if (!adding && call.tool !== "create_calendar_event") return { ok: true, message };
+  const share = meetFrom(out.text);
+  if (share) return { ok: true, message, share };
+  if (!adding && call.args.add_meet_link !== true) return { ok: true, message };
+  // Saved, but without the link that was asked for: say so now, not at meeting time.
+  const saved = adding ? "Saved." : `${message}.`;
+  return { ok: true, message: `${saved} Google hasn't given a Meet link yet. Look at the event in your calendar, or ask Nila to add one.` };
 }

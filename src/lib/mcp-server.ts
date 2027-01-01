@@ -5,8 +5,10 @@ import * as calendar from "@/lib/calendar";
 import * as gmail from "@/lib/gmail";
 import * as meet from "@/lib/meet";
 import { registerEditTools, registerSendTool } from "@/lib/mcp-edit-tools";
+import { EVENT_ID } from "@/lib/edits/calendar-edits";
 import { registerPdfTool, type MadeFile } from "@/lib/pdf/tool";
-import { registerWorkbookTools } from "@/lib/workbook/tools";
+import { openGoogleSheet } from "@/lib/workbook/google-sheet";
+import { registerGoogleSheetTools, registerWorkbookTools, type OpenSheet } from "@/lib/workbook/tools";
 import type { Workbook } from "@/lib/workbook/types";
 import { gatherReminders } from "@/lib/reminders-source";
 import { ledgerView, profitAndLoss } from "@/lib/tally/books";
@@ -66,7 +68,7 @@ export function buildServer({ readOnly = false, chat = false, attached, files, w
     {
       title: "What needs attention now",
       description:
-        "What needs the owner's attention right now, most urgent first: meetings about to start (default: within 15 minutes), overdue or due-today tasks and follow-ups, and emails that have waited 2+ days for a reply. Each item has a stable `id`: to remind someone on a schedule (for example every 15 minutes in a Claude Code /loop), call this and speak up only about ids you haven't mentioned yet. If a source (calendar, tracker, Gmail) can't be read it is listed in `unavailable` and the rest still works. Read-only.",
+        "What needs the owner's attention right now, most urgent first: meetings about to start (default: within 15 minutes), timed reminders (calendar events titled \"Reminder: ...\"), overdue or due-today tasks and follow-ups, and emails that have waited 2+ days for a reply. Each item has a stable `id`: to remind someone on a schedule (for example every 15 minutes in a Claude Code /loop), call this and speak up only about ids you haven't mentioned yet. If a source (calendar, tracker, Gmail) can't be read it is listed in `unavailable` and the rest still works. Read-only.",
       inputSchema: {
         lead_minutes: z.number().int().min(1).max(60).optional().describe("How many minutes before a meeting it counts as 'soon' (default 15)"),
         include_emails: z.boolean().optional().describe("Include emails waiting for a reply (default true). Set false for a fast, calendar-and-tracker-only check."),
@@ -309,13 +311,13 @@ export function buildServer({ readOnly = false, chat = false, attached, files, w
     {
       title: "Create calendar event",
       description:
-        "Create a Google Calendar event. Set add_meet_link to true for a video meeting: Google creates a Meet call and its link is returned as meet_link.",
+        "Create a Google Calendar event. For a video meeting, a video call or a Google Meet, ALWAYS set add_meet_link to true: only then does Google create the call, and its link is returned as meet_link. Never write or guess a meet.google.com link yourself.",
       inputSchema: {
         title: z.string(),
         start_iso: z.string().describe("ISO datetime, e.g. 2026-12-15T15:00:00"),
         end_iso: z.string().describe("ISO datetime, e.g. 2026-12-15T15:30:00"),
         description: z.string().optional(),
-        add_meet_link: z.boolean().optional().describe("Also create a Google Meet video call for this event"),
+        add_meet_link: z.boolean().optional().describe("Also create a Google Meet video call for this event. Required (true) whenever a meet link or video meeting was asked for."),
       },
       annotations: WRITE,
     },
@@ -469,8 +471,30 @@ export function buildServer({ readOnly = false, chat = false, attached, files, w
 
   // Phase 2: editing. Every change goes through an approval link the owner opens (see mcp-edit-tools.ts).
   registerEditTools(server);
-  if (chat && !readOnly) registerSendTool(server, attached);
-  if (files) registerPdfTool(server, files, workbook);
+  // Sending email, and a Meet link for an event already on the calendar: the chat only, where the owner confirms each.
+  if (chat && !readOnly) {
+    registerSendTool(server, attached);
+    server.registerTool(
+      "add_meet_link",
+      {
+        title: "Add a Google Meet link",
+        description:
+          "Add a Google Meet video call to an event that is already on the calendar, by its id (from get_today_schedule or get_upcoming_events). The owner confirms it first, and its link is returned as meet_link. Never write or guess a meet.google.com link yourself.",
+        inputSchema: { event_id: z.string().regex(EVENT_ID, "Not a calendar event id") },
+        annotations: WRITE,
+      },
+      async ({ event_id }) => textResult(await calendar.addMeetLink(event_id))
+    );
+  }
+  // One question often looks at the same sheet several times, so it is fetched once. This server lives for one request only.
+  const opened = new Map<string, ReturnType<OpenSheet>>();
+  const openSheet: OpenSheet = (id = "") => {
+    let book = opened.get(id);
+    if (!book) opened.set(id, (book = openGoogleSheet(id)));
+    return book;
+  };
+  registerGoogleSheetTools(server, openSheet);
+  if (files) registerPdfTool(server, files, workbook, openSheet);
   if (workbook) registerWorkbookTools(server, workbook);
 
   return server;

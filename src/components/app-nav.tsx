@@ -3,7 +3,10 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { BrandMark } from "@/components/brand-mark";
 import { Icon, type IconName } from "@/components/icons";
+import { ThemeToggle } from "@/components/theme";
+import { VoiceToggle } from "@/components/voice-choice";
 import { MailAlerts } from "@/app/(app)/chat/mail-alerts";
 import { MeetingAlerts } from "@/components/meeting-alerts";
 import { initials } from "@/lib/format";
@@ -76,7 +79,7 @@ export function BrandLink({ compact = false }: { compact?: boolean }) {
   const demo = useDemo();
   return (
     <Link href={demo ? "/?demo=1" : "/"} className={compact ? "brand brand-compact" : "brand"} aria-label="DesGro Daily, home" translate="no">
-      <span className="brand-dot" aria-hidden="true" />
+      <BrandMark />
       <span>
         DesGro <span className="brand-sub">Daily</span>
       </span>
@@ -87,7 +90,7 @@ export function BrandLink({ compact = false }: { compact?: boolean }) {
 export function BrandFallback({ compact = false }: { compact?: boolean }) {
   return (
     <Link href="/" className={compact ? "brand brand-compact" : "brand"} aria-label="DesGro Daily, home" translate="no">
-      <span className="brand-dot" aria-hidden="true" />
+      <BrandMark />
       <span>
         DesGro <span className="brand-sub">Daily</span>
       </span>
@@ -121,7 +124,7 @@ export function AlertsHost() {
 
 // ---------- the little account menu on phones ----------
 
-export function UserMenu({ name }: { name: string }) {
+export function UserMenu({ name, voice = false }: { name: string; voice?: boolean }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
 
@@ -157,6 +160,8 @@ export function UserMenu({ name }: { name: string }) {
       {open && (
         <div className="menu" role="group" aria-label="Account">
           <p className="menu-name">{name || "Signed in"}</p>
+          {voice && <VoiceToggle className="menu-item" />}
+          <ThemeToggle className="menu-item" />
           <form action="/api/auth/logout" method="post">
             <button className="menu-item" type="submit">
               <Icon name="logout" size={18} />

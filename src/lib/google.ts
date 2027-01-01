@@ -98,6 +98,11 @@ export function sheetsClient() {
   return google.sheets({ version: "v4", auth: getAuthedClient() });
 }
 
+/** Only for the list of sheets: the permission shows names and dates, never what is in a file. */
+export function driveClient() {
+  return google.drive({ version: "v3", auth: getAuthedClient() });
+}
+
 export function calendarClient() {
   return google.calendar({ version: "v3", auth: getAuthedClient() });
 }
